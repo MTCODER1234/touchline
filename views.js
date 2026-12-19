@@ -8,10 +8,20 @@ const pct = (n) => Math.round(n * 100) + '%';
 // Waits, but never comes back if the player has left for another game
 const wait = (ms) => { const s = session; return new Promise((go) => setTimeout(() => s === session && go(), calm.matches ? Math.min(ms, 500) : ms)); };
 
+// Computers show a 1440 by 900 stage, scaled to fit. On a phone that would be tiny, so normal pages
+// fill the screen at a readable size instead. The first person scenes always keep their shape.
+const root = document.documentElement, safe = document.createElement('div');
+safe.id = 'safe'; document.body.append(safe);
 function fit() {
-  const k = Math.min(innerWidth / 1440, innerHeight / 900);
-  stage.style.transform = `translate(${(innerWidth - 1440 * k) / 2}px, ${(innerHeight - 900 * k) / 2}px) scale(${k})`;
+  if (document.activeElement?.tagName === 'INPUT' && root.classList.contains('phone')) return; // the keyboard is open
+  const { left, top, width, height } = safe.getBoundingClientRect(), small = Math.min(width, height) < 560;
+  const scene = !!stage.querySelector('#fp, .event'), pitch = !scene && !!stage.querySelector('#pitch'), phone = small && !scene;
+  for (const [name, on] of Object.entries({ small, phone, pitch: phone && pitch, upright: height > width })) root.classList.toggle(name, on);
+  const [w, h] = !phone ? [1440, 900] : pitch ? [1150, 552] : [900, 470], k = Math.min(width / w, height / h);
+  const W = phone ? width / k : 1440, H = phone ? height / k : 900;
+  Object.assign(stage.style, { width: W + 'px', height: H + 'px', transform: `translate(${left + (width - W * k) / 2}px, ${top + (height - H * k) / 2}px) scale(${k})` });
 }
+new MutationObserver(fit).observe(stage, { childList: true });
 addEventListener('resize', fit); fit();
 
 /* ---------- badges and kits ---------- */
@@ -66,7 +76,10 @@ ART.events.penalty = `<rect width="300" height="190" fill="#1B7F45"/><path d="${
 // Draws a screen and waits for a click on anything with data-v
 function ask(html) {
   const keep = document.activeElement?.dataset?.v;
+  const scrolled = [...stage.querySelectorAll('[data-scroll]')].map((el) => [el.dataset.scroll, el.scrollTop]);
   stage.innerHTML = html; if (G) fillCrests();
+  fit();
+  for (const [name, y] of scrolled) { const el = stage.querySelector(`[data-scroll="${name}"]`); if (el) el.scrollTop = y; }
   if (keep) stage.querySelector(`[data-v="${CSS.escape(keep)}"]`)?.focus({ preventScroll: true });
   return clicked(stage);
 }

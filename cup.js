@@ -1,104 +1,123 @@
-// Continental Cup: a 36 team league table, then knockouts. You play in Bodø/Glimt's place.
-// Table after matchday 6 of the 2026/27 season. Strengths are our own opinion, so change whatever you like.
-// name, short code, strength, shirt colour, shorts colour, real wins, draws and losses so far
+// Champions League mode: a 36 team league phase, then two legged knockouts and a final.
+// You play in Bodø/Glimt's place. Strengths are our own opinion, so change whatever you like.
+// name, short code, strength, shirt colour, shorts colour
 const CLUBS = [
-  ['Real Madrid', 'RMA', 92, '#FFFFFF', '#FFFFFF', 6, 0, 0], ['Barcelona', 'BAR', 91, '#22408F', '#22408F', 5, 0, 1], ['Paris Saint-Germain', 'PSG', 92, '#14295C', '#14295C', 4, 2, 0],
-  ['Como', 'COM', 82, '#1D4FA3', '#1D4FA3', 4, 1, 1], ['Real Betis', 'BET', 82, '#1E8A4C', '#FFFFFF', 4, 1, 1], ['Borussia Dortmund', 'BVB', 84, '#F7D117', '#1B2233', 4, 1, 1],
-  ['Liverpool', 'LIV', 90, '#C8202F', '#C8202F', 4, 0, 2], ['Sporting CP', 'SPO', 84, '#1E7A46', '#1B2233', 3, 2, 1], ['Arsenal', 'ARS', 91, '#D8232A', '#FFFFFF', 3, 2, 1],
-  ['Aston Villa', 'AVL', 85, '#7B1E3A', '#FFFFFF', 3, 1, 2], ['Manchester City', 'MCI', 90, '#6CB4E8', '#FFFFFF', 3, 1, 2], ['Galatasaray', 'GAL', 82, '#E8A317', '#A3202F', 3, 1, 2],
-  ['Inter Milan', 'INT', 88, '#1B3FA0', '#1B2233', 3, 0, 3], ['Porto', 'POR', 82, '#2A5CC4', '#2A5CC4', 3, 0, 3], ['Club Brugge', 'BRU', 79, '#1A4FA0', '#1B2233', 3, 0, 3],
-  ['Villarreal', 'VIL', 82, '#F5D921', '#F5D921', 3, 0, 3], ['Fenerbahçe', 'FEN', 80, '#1B2F6B', '#FFFFFF', 2, 3, 1], ['Bayern Munich', 'BAY', 91, '#D11D2E', '#D11D2E', 2, 2, 2],
-  ['Atlético Madrid', 'ATM', 87, '#C9252C', '#22408F', 2, 2, 2], ['Manchester United', 'MUN', 86, '#D21F26', '#FFFFFF', 2, 2, 2], ['Shakhtar Donetsk', 'SHA', 76, '#F08A1D', '#1B2233', 2, 1, 3],
-  ['LASK', 'LAS', 71, '#1B2233', '#1B2233', 2, 1, 3], ['VfB Stuttgart', 'VFB', 81, '#FFFFFF', '#FFFFFF', 2, 1, 3], ['Viking', 'VIK', 70, '#17356B', '#FFFFFF', 2, 1, 3],
-  ['Napoli', 'NAP', 86, '#3AA0DC', '#FFFFFF', 2, 1, 3], ['RB Leipzig', 'RBL', 82, '#FFFFFF', '#D21F26', 2, 1, 3], ['Lille', 'LIL', 80, '#D3202E', '#17356B', 2, 1, 3],
-  ['You', 'YOU', 80, '#FFFFFF', '#FFFFFF', 2, 1, 3], ['Roma', 'ROM', 84, '#8E1F2F', '#FFFFFF', 1, 3, 2], ['Lens', 'LEN', 78, '#E9B824', '#1B2233', 2, 0, 4],
-  ['PSV Eindhoven', 'PSV', 80, '#E1262D', '#FFFFFF', 1, 2, 3], ['Slavia Prague', 'SLA', 75, '#D6232B', '#FFFFFF', 1, 1, 4], ['AEK Athens', 'AEK', 74, '#F2C318', '#1B2233', 1, 1, 4],
-  ['Feyenoord', 'FEY', 78, '#D9232E', '#1B2233', 1, 0, 5], ['Sabah', 'SAB', 66, '#2C7FC0', '#FFFFFF', 1, 0, 5], ['Slovan Bratislava', 'SLO', 67, '#4AA3DF', '#4AA3DF', 0, 0, 6],
+  ['Real Madrid', 'RMA', 92, '#FFFFFF', '#FFFFFF'], ['Barcelona', 'BAR', 91, '#22408F', '#22408F'], ['Paris Saint-Germain', 'PSG', 92, '#14295C', '#14295C'],
+  ['Como', 'COM', 82, '#1D4FA3', '#1D4FA3'], ['Real Betis', 'BET', 82, '#1E8A4C', '#FFFFFF'], ['Borussia Dortmund', 'BVB', 84, '#F7D117', '#1B2233'],
+  ['Liverpool', 'LIV', 90, '#C8202F', '#C8202F'], ['Sporting CP', 'SPO', 84, '#1E7A46', '#1B2233'], ['Arsenal', 'ARS', 91, '#D8232A', '#FFFFFF'],
+  ['Aston Villa', 'AVL', 85, '#7B1E3A', '#FFFFFF'], ['Manchester City', 'MCI', 90, '#6CB4E8', '#FFFFFF'], ['Galatasaray', 'GAL', 82, '#E8A317', '#A3202F'],
+  ['Inter Milan', 'INT', 88, '#1B3FA0', '#1B2233'], ['Porto', 'POR', 82, '#2A5CC4', '#2A5CC4'], ['Club Brugge', 'BRU', 79, '#1A4FA0', '#1B2233'],
+  ['Villarreal', 'VIL', 82, '#F5D921', '#F5D921'], ['Fenerbahçe', 'FEN', 80, '#1B2F6B', '#FFFFFF'], ['Bayern Munich', 'BAY', 91, '#D11D2E', '#D11D2E'],
+  ['Atlético Madrid', 'ATM', 87, '#C9252C', '#22408F'], ['Manchester United', 'MUN', 86, '#D21F26', '#FFFFFF'], ['Shakhtar Donetsk', 'SHA', 76, '#F08A1D', '#1B2233'],
+  ['LASK', 'LAS', 71, '#1B2233', '#1B2233'], ['VfB Stuttgart', 'VFB', 81, '#FFFFFF', '#FFFFFF'], ['Viking', 'VIK', 70, '#17356B', '#FFFFFF'],
+  ['Napoli', 'NAP', 86, '#3AA0DC', '#FFFFFF'], ['RB Leipzig', 'RBL', 82, '#FFFFFF', '#D21F26'], ['Lille', 'LIL', 80, '#D3202E', '#17356B'],
+  ['You', 'YOU', 80, '#FFFFFF', '#FFFFFF'], ['Roma', 'ROM', 84, '#8E1F2F', '#FFFFFF'], ['Lens', 'LEN', 78, '#E9B824', '#1B2233'],
+  ['PSV Eindhoven', 'PSV', 80, '#E1262D', '#FFFFFF'], ['Slavia Prague', 'SLA', 75, '#D6232B', '#FFFFFF'], ['AEK Athens', 'AEK', 74, '#F2C318', '#1B2233'],
+  ['Feyenoord', 'FEY', 78, '#D9232E', '#1B2233'], ['Sabah', 'SAB', 66, '#2C7FC0', '#FFFFFF'], ['Slovan Bratislava', 'SLO', 67, '#4AA3DF', '#4AA3DF'],
 ];
 const club = (code) => CLUBS.findIndex((c) => c[1] === code), YOU = club('YOU'), GAMES = 8;
-const fixtures = (text) => text.split(' ').map((g) => g.split('-').map(club));
-// The real fixtures. Matchdays 1 to 5 use your slot's real opponents, with the other games drawn at random
-const REAL = {
-  6: fixtures('VIK-FEY VIL-SAB AEK-GAL ROM-SPO AVL-PSG BAR-MCI BAY-SLA MUN-RBL NAP-BRU BET-COM SLO-SHA ARS-RMA BVB-INT LAS-FEN LIV-POR PSV-ATM LEN-YOU VFB-LIL'),
-  7: fixtures('YOU-ATM GAL-FEY AEK-ROM AVL-BVB INT-LIV POR-SLA LIL-SLO RMA-LAS VFB-BRU FEN-VIL SAB-NAP COM-PSG MUN-BAY RBL-SHA LEN-MCI BET-ARS SPO-BAR VIK-PSV'),
-  8: fixtures('ARS-SAB ROM-LIL ATM-FEN BVB-AEK BRU-YOU BAY-BET BAR-COM SHA-RMA FEY-RBL LAS-POR LIV-LEN MCI-SPO PSG-GAL PSV-VFB SLA-AVL NAP-VIK VIL-MUN SLO-INT'),
-};
-const EARLY = [['BAY', 'YOU'], ['YOU', 'BVB'], ['NAP', 'YOU'], ['YOU', 'LIL'], ['YOU', 'LAS']].map((g) => g.map(club));
-const ROUNDS = ['Playoff round', 'Round of 16', 'Quarter final', 'Semi final', 'Final'];
-const CUP_SAVE = 'touchline-cup';
+// The real 2026/27 fixtures, home side first, with the real scores for the first six matchdays
+const SEASON = [
+  'AEK-LAS 1-0,BRU-AVL 2-3,BVB-VIL 3-2,POR-MCI 0-2,LIL-BET 2-3,RMA-INT 2-1,BAR-FEY 5-1,VFB-VIK 3-1,LIV-ATM 2-1,PSG-SLO 6-1,SPO-GAL 3-1,NAP-ARS 0-1,FEN-ROM 1-1,PSV-SHA 1-1,COM-RBL 4-1,BAY-YOU 5-0,MUN-SAB 4-0,SLA-LEN 2-3',
+  'LEN-SPO 0-2,SAB-SLA 2-0,ARS-LIL 3-0,ATM-MUN 2-0,INT-BRU 3-4,GAL-BAR 1-4,RBL-PSV 1-0,VIK-BAY 3-3,VIL-NAP 3-1,FEY-COM 3-2,LAS-LIV 3-6,ROM-RMA 3-4,AVL-FEN 6-0,SHA-AEK 3-1,YOU-BVB 1-0,MCI-PSG 2-4,BET-POR 3-2,SLO-VFB 0-3',
+  'FEN-SLA 2-2,SAB-BVB 1-2,ROM-SLO 4-0,POR-PSV 0-1,LIV-VIL 4-3,MCI-AEK 5-1,PSG-BAR 4-2,NAP-YOU 4-3,VFB-ATM 1-1,COM-MUN 4-1,LIL-GAL 2-4,AVL-VIK 3-1,BRU-LEN 3-0,BAY-ARS 2-2,INT-SHA 1-0,RMA-RBL 4-1,BET-FEY 1-0,SPO-LAS 2-3',
+  'SHA-SPO 0-1,GAL-VFB 2-0,ATM-BAY 0-2,BAR-AVL 3-0,FEY-INT 0-3,YOU-LIL 0-0,LAS-SLO 4-0,MUN-ROM 3-2,VIL-PSG 0-6,AEK-RMA 2-3,FEN-LIV 3-2,BVB-BET 2-1,POR-NAP 4-1,PSV-BRU 1-2,RBL-MCI 2-3,LEN-COM 1-9,SLA-ARS 1-2,VIK-SAB 4-1',
+  'YOU-LAS 1-0,GAL-AVL 1-0,ARS-BVB 1-1,COM-AEK 1-0,FEY-POR 0-1,MCI-NAP 2-2,RBL-LEN 3-1,RMA-PSV 5-1,SLO-BET 0-2,SAB-BAR 1-4,SLA-VIL 0-1,ATM-VIK 2-0,BRU-LIV 0-3,INT-VFB 2-0,SHA-FEN 0-1,LIL-BAY 2-1,PSG-ROM 2-2,SPO-MUN 2-2',
+  'VIK-FEY 3-2,VIL-SAB 4-2,AEK-GAL 3-3,ROM-SPO 0-0,AVL-PSG 1-1,BAR-MCI 2-1,BAY-SLA 3-5,MUN-RBL 1-1,NAP-BRU 2-1,BET-COM 0-0,SLO-SHA 0-3,ARS-RMA 2-4,BVB-INT 2-1,LAS-FEN 2-2,LIV-POR 1-2,PSV-ATM 1-1,LEN-YOU 4-0,VFB-LIL 0-1',
+  'YOU-ATM,GAL-FEY,AEK-ROM,AVL-BVB,INT-LIV,POR-SLA,LIL-SLO,RMA-LAS,VFB-BRU,FEN-VIL,SAB-NAP,COM-PSG,MUN-BAY,RBL-SHA,LEN-MCI,BET-ARS,SPO-BAR,VIK-PSV',
+  'ARS-SAB,ROM-LIL,ATM-FEN,BVB-AEK,BRU-YOU,BAY-BET,BAR-COM,SHA-RMA,FEY-RBL,LAS-POR,LIV-LEN,MCI-SPO,PSG-GAL,PSV-VFB,SLA-AVL,NAP-VIK,VIL-MUN,SLO-INT',
+].map((day) => day.split(',').map((g) => { const [teams, score] = g.split(' '); return [...teams.split('-').map(club), ...(score ? score.split('-').map(Number) : [])]; }));
+const ROUNDS = ['Knockout playoffs', 'Round of 16', 'Quarter finals', 'Semi finals', 'Final'];
+const CUP_SAVE = 'touchline-cl', CUP_TURNS = 16; // turns in a match, each side
 const loadCup = () => { try { return JSON.parse(localStorage.getItem(CUP_SAVE)); } catch { return null; } };
 
-/* ---------- the competition ---------- */
+/* ---------- league phase ---------- */
 function newCup(now) {
-  return {
-    now, day: now ? 7 : 1, results: {}, ko: null, out: null, champion: null,
-    rows: CLUBS.map(([, , , , , w, d, l], i) => ({ i, w: now ? w : 0, d: now ? d : 0, l: now ? l : 0, gf: 0, ga: 0 })),
-    days: [...EARLY.map(drawDay([])), REAL[6], REAL[7], REAL[8]],
-  };
+  const cup = { day: 1, results: {}, ko: null, past: [], out: null, champion: null, rows: CLUBS.map((_, i) => ({ i, w: 0, d: 0, l: 0, gf: 0, ga: 0, away: 0, awayWins: 0 })) };
+  if (now) while (cup.day <= 6) { const day = SEASON[cup.day - 1]; day.forEach((g) => record(cup, g)); cup.results[cup.day++] = day; }
+  return cup;
 }
-// Pairs up everyone else for a matchday, avoiding games that have already been used
-function drawDay(used) {
-  const key = (a, b) => Math.min(a, b) + '-' + Math.max(a, b);
-  for (const d of [6, 7, 8]) REAL[d].forEach(([a, b]) => used.push(key(a, b)));
-  return (mine) => {
-    let best = null;
-    for (let n = 0; n < 300 && !best?.ok; n++) {
-      const left = shuffle(CLUBS.map((_, i) => i).filter((i) => !mine.includes(i))), games = [];
-      for (let k = 0; k < left.length; k += 2) games.push([left[k], left[k + 1]]);
-      best = { games, ok: games.every(([a, b]) => !used.includes(key(a, b))) };
-    }
-    best.games.forEach(([a, b]) => used.push(key(a, b)));
-    return [mine, ...best.games];
-  };
+function record(cup, [a, b, x, y]) {
+  const A = cup.rows[a], B = cup.rows[b];
+  A.gf += x; A.ga += y; B.gf += y; B.ga += x; B.away += y;
+  if (x > y) { A.w++; B.l++; } else if (x < y) { B.w++; B.awayWins++; A.l++; } else { A.d++; B.d++; }
 }
 const points = (r) => r.w * 3 + r.d;
-const table = (cup) => [...cup.rows].sort((a, b) => points(b) - points(a) || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf || a.i - b.i);
+// Level on points: goal difference, goals, away goals, wins, then away wins
+const table = (cup) => [...cup.rows].sort((a, b) => points(b) - points(a) || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf || b.away - a.away || b.w - a.w || b.awayWins - a.awayWins || a.i - b.i);
 const place = (cup) => table(cup).findIndex((r) => r.i === YOU) + 1;
-function record(cup, [a, b], [x, y]) {
-  const A = cup.rows[a], B = cup.rows[b];
-  A.gf += x; A.ga += y; B.gf += y; B.ga += x;
-  if (x > y) { A.w++; B.l++; } else if (x < y) { B.w++; A.l++; } else { A.d++; B.d++; }
+function quickScore(home, away, length = 1, edge = 2) {
+  const gap = (CLUBS[home][2] + edge - CLUBS[away][2]) / 14, goals = (mean) => { let n = 0, p = Math.random(); const stop = Math.exp(-mean); while (p > stop && n < 7) { p *= Math.random(); n++; } return n; };
+  return [goals(1.45 * Math.exp(gap * 0.75) * length), goals(1.3 * Math.exp(-gap * 0.75) * length)];
 }
-function quickScore(a, b) {
-  const gap = (CLUBS[a][2] + 2 - CLUBS[b][2]) / 14, goals = (mean) => { let n = 0, p = Math.random(); const stop = Math.exp(-mean); while (p > stop && n < 7) { p *= Math.random(); n++; } return n; };
-  return [goals(1.45 * Math.exp(gap * 0.75)), goals(1.3 * Math.exp(-gap * 0.75))];
+
+/* ---------- knockouts ---------- */
+// In every tie a is the better seed, who plays the second leg at home. Each leg is stored as [a's goals, b's goals]
+const tieOf = (a, b, seat) => ({ a, b, seat, legs: [] });
+const total = (k) => k.legs.reduce(([x, y], [p, q]) => [x + p, y + q], [0, 0]);
+const isFinal = (cup) => cup.ko.round === 4;
+function startKnockouts(cup) {
+  const seeds = cup.seeds = table(cup).map((r) => r.i), at = seeds.indexOf(YOU) + 1, seed = (n) => seeds[n - 1];
+  // Playoff draw. The four lines lead to seeds 1 and 2, 7 and 8, 3 and 4, then 5 and 6, one tie in each half
+  const draw = [[[15, 16], [17, 18]], [[9, 10], [23, 24]], [[13, 14], [19, 20]], [[11, 12], [21, 22]]].map(([high, low]) => { const x = shuffle(high), y = shuffle(low); return [0, 1].map((half) => tieOf(seed(x[half]), seed(y[half]), x[half])); });
+  cup.ko = { round: 0, leg: 1, ties: [0, 1].flatMap((half) => draw.map((d) => d[half])) };
+  if (at > 24) { cup.out = `You finished ${ordinal(at)}. Only the top 24 go through`; while (cup.champion === null) playLeg(cup); }
+  else if (at <= 8) { playLeg(cup); playLeg(cup); }
 }
-function quickTie(a, b) { const s = quickScore(a, b); return { a, b, s, win: s[0] === s[1] ? (Math.random() < 0.5 ? a : b) : s[0] > s[1] ? a : b, pens: s[0] === s[1] }; }
+function simulateLeg(cup, k) {
+  const last = isFinal(cup) || cup.ko.leg === 2;
+  // The final is on neutral ground
+  let s = isFinal(cup) ? quickScore(k.a, k.b, 1, 0) : cup.ko.leg === 2 ? quickScore(k.a, k.b) : quickScore(k.b, k.a).reverse();
+  k.legs.push(s);
+  if (!last) return;
+  let [x, y] = total(k);
+  if (x === y) { const e = quickScore(k.a, k.b, 1 / 3, isFinal(cup) ? 0 : 2); s[0] += e[0]; s[1] += e[1]; k.extra = true; [x, y] = total(k); }
+  if (x === y) k.pens = true;
+  k.win = x === y ? pickOne([k.a, k.b]) : x > y ? k.a : k.b;
+}
+// Plays one leg of every tie. mine holds your result: { score: [you, them], extra, pens, won }
+function playLeg(cup, mine) {
+  const { ko } = cup, last = isFinal(cup) || ko.leg === 2;
+  for (const k of ko.ties) {
+    if (mine && (k.a === YOU || k.b === YOU)) {
+      const [x, y] = mine.score, first = k.a === YOU;
+      k.legs.push(first ? [x, y] : [y, x]);
+      if (last) Object.assign(k, { extra: mine.extra, pens: mine.pens, win: mine.won === first ? k.a : k.b });
+    } else simulateLeg(cup, k);
+  }
+  if (!last) { ko.leg = 2; return; }
+  cup.past.push({ round: ko.round, ties: ko.ties });
+  if (ko.round === 4) { cup.champion = ko.ties[0].win; return; }
+  let next;
+  if (ko.round === 0) {
+    const x = [[1, 2], [7, 8], [3, 4], [5, 6]].map((pair) => shuffle(pair));
+    next = [0, 1].flatMap((half) => x.map((pair) => pair[half])).map((n, i) => tieOf(cup.seeds[n - 1], ko.ties[i].win, n));
+  } else {
+    // Whoever knocks out a seeded team takes over its seeding
+    next = [];
+    for (let i = 0; i < ko.ties.length; i += 2) { const [p, q] = [ko.ties[i], ko.ties[i + 1]].sort((m, n) => m.seat - n.seat); next.push(tieOf(p.win, q.win, p.seat)); }
+  }
+  cup.ko = { round: ko.round + 1, leg: 1, ties: next };
+}
+const myTie = (cup) => cup.ko?.ties.find((k) => k.a === YOU || k.b === YOU);
 function nextGame(cup) {
   if (cup.out || cup.champion !== null) return null;
-  const tie = cup.ko ? cup.ko.ties.find((k) => k.a === YOU || k.b === YOU) : null;
-  const [a, b] = cup.ko ? (tie ? [tie.a, tie.b] : [null, null]) : cup.days[cup.day - 1].find((g) => g.includes(YOU));
-  return a === null ? null : { home: a === YOU, foe: a === YOU ? b : a, name: cup.ko ? ROUNDS[cup.ko.round] : `Matchday ${cup.day}` };
+  if (!cup.ko) { const [a, b] = SEASON[cup.day - 1].find((g) => g[0] === YOU || g[1] === YOU); return { home: a === YOU, foe: a === YOU ? b : a, name: `Matchday ${cup.day}`, where: a === YOU ? 'home' : 'away' }; }
+  const k = myTie(cup), high = k.a === YOU, foe = high ? k.b : k.a, second = cup.ko.leg === 2;
+  if (isFinal(cup)) return { foe, name: 'Final', where: 'neutral ground', decides: true, before: [0, 0] };
+  const home = second === high, before = total(k);
+  return { home, foe, name: ROUNDS[cup.ko.round], leg: cup.ko.leg, where: `${second ? 'second' : 'first'} leg, ${home ? 'home' : 'away'}`, decides: second, before: high ? before : before.reverse() };
 }
-// mine is your score, theirs is the other side's, won settles knockout ties that went to penalties
-function finishRound(cup, mine, theirs, won) {
+function finishRound(cup, mine) {
   if (!cup.ko) {
-    const day = cup.days[cup.day - 1];
-    cup.results[cup.day] = day.map(([a, b]) => { const s = a === YOU ? [mine, theirs] : b === YOU ? [theirs, mine] : quickScore(a, b); record(cup, [a, b], s); return [a, b, ...s]; });
+    const [x, y] = mine.score;
+    cup.results[cup.day] = SEASON[cup.day - 1].map(([a, b]) => { const g = [a, b, ...(a === YOU ? [x, y] : b === YOU ? [y, x] : quickScore(a, b))]; record(cup, g); return g; });
     if (++cup.day > GAMES) startKnockouts(cup);
     return;
   }
-  cup.ko.ties.forEach((k, n) => {
-    if (k.a === YOU || k.b === YOU) Object.assign(k, { s: k.a === YOU ? [mine, theirs] : [theirs, mine], win: won ? YOU : k.a === YOU ? k.b : k.a, pens: mine === theirs });
-    else if (k.win === undefined) cup.ko.ties[n] = quickTie(k.a, k.b);
-  });
-  if (!won) { cup.out = `Out in the ${ROUNDS[cup.ko.round].toLowerCase()}`; while (cup.champion === null) nextRound(cup, true); } else nextRound(cup);
-}
-function startKnockouts(cup) {
-  const t = table(cup).map((r) => r.i), at = t.indexOf(YOU) + 1;
-  cup.seeds = t;
-  cup.ko = { round: 0, ties: [9, 10, 11, 12, 13, 14, 15, 16].map((n) => ({ a: t[n - 1], b: t[32 - n] })) };
-  if (at > 24) cup.out = `Finished ${ordinal(at)}. The top 24 go through`;
-  if (at <= 8 || at > 24) { cup.ko.ties = cup.ko.ties.map((k) => quickTie(k.a, k.b)); nextRound(cup, at > 24); while (cup.out && cup.champion === null) nextRound(cup, true); }
-}
-function nextRound(cup, simulate) {
-  const { round, ties } = cup.ko;
-  (cup.past ||= []).push({ round, ties });
-  if (round === 4) { cup.champion = ties[0].win; return; }
-  let next;
-  if (round === 0) next = [1, 8, 5, 4, 3, 6, 7, 2].map((seed) => ({ a: cup.seeds[seed - 1], b: ties[8 - seed].win }));
-  else next = ties.reduce((out, k, n) => (n % 2 ? out[out.length - 1].b = k.win : out.push({ a: k.win }), out), []);
-  cup.ko = { round: round + 1, ties: simulate ? next.map((k) => quickTie(k.a, k.b)) : next };
+  const { round } = cup.ko, decided = isFinal(cup) || cup.ko.leg === 2;
+  playLeg(cup, mine);
+  if (decided && !mine.won) { cup.out = round === 4 ? 'Beaten in the final' : `Out in the ${ROUNDS[round].toLowerCase()}`; while (cup.champion === null) playLeg(cup); }
 }
 const ordinal = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
@@ -121,21 +140,22 @@ const CLUB_NAMES = ['Berg', 'Duarte', 'Keller', 'Novak', 'Lund', 'Ferro', 'Adler
 const CUP_ART = (h) => `<svg width="${h}" height="${h}" viewBox="0 0 120 120" aria-hidden="true" style="flex:none"><circle cx="60" cy="60" r="57" fill="#2B2F86" stroke="#FFD23F" stroke-width="4"/><circle cx="60" cy="60" r="27" fill="none" stroke="#3F46B4" stroke-width="54" stroke-dasharray="14.137"/><path d="M36 34H20Q20 60 44 62M84 34H100Q100 60 76 62" fill="none" stroke="#FFD23F" stroke-width="6" stroke-linecap="round"/><path d="M34 26H86Q88 70 60 74Q32 70 34 26Z" fill="#FFD23F" stroke="#8A6400" stroke-width="2.500"/><path d="M42 32H52Q50 56 56 68Q42 60 42 32Z" fill="#FFF0B0"/><path d="M55 72H65V86H55Z" fill="#E0AE12"/><path d="M42 86H78V97H42Z" fill="#FFD23F" stroke="#8A6400" stroke-width="2.500"/></svg>`;
 const clubName = (i) => (i === YOU ? esc(G.teams[0].name) : esc(CLUBS[i][0]));
 const clubShirt = (i, w) => shirt('', i === YOU ? G.teams[0].kit : { design: 'Plain', c1: CLUBS[i][3], c2: '#fff', c3: '#fff' }, w);
+const isMine = (k) => k.a === YOU || k.b === YOU;
 function tableHtml(cup) {
   const rows = table(cup), gd = (r) => { const n = r.gf - r.ga; return n > 0 ? '+' + n : n; };
-  const half = (list, from) => `<table class="league"><thead><tr><th></th><th></th><th>P</th><th>W</th><th>D</th><th>L</th>${cup.now ? '' : '<th>GD</th>'}<th>Pts</th></tr></thead><tbody>${list.map((r, n) => { const at = from + n; return `<tr class="${r.i === YOU ? 'you ' : ''}${at <= 8 ? 'top' : at <= 24 ? 'mid' : 'low'}"><td class="at">${at}</td><td class="who"><span>${clubShirt(r.i, 30)}${clubName(r.i)}</span></td><td>${r.w + r.d + r.l}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td>${cup.now ? '' : `<td>${gd(r)}</td>`}<td><b>${points(r)}</b></td></tr>`; }).join('')}</tbody></table>`;
-  return `<div class="row" style="gap:20px;align-items:flex-start">${half(rows.slice(0, 18), 1)}${half(rows.slice(18), 19)}</div><div class="row" style="gap:24px;font-size:15px;margin-top:12px"><span class="key top">Top 8: round of 16</span><span class="key mid">9 to 24: playoffs</span><span class="key low">25 to 36: out</span></div>`;
+  const half = (list, from) => `<table class="league"><thead><tr><th></th><th></th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>${list.map((r, n) => { const at = from + n; return `<tr class="${r.i === YOU ? 'you ' : ''}${at <= 8 ? 'top' : at <= 24 ? 'mid' : 'low'}"><td class="at">${at}</td><td class="who"><span>${clubShirt(r.i, 30)}${clubName(r.i)}</span></td><td>${r.w + r.d + r.l}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${gd(r)}</td><td><b>${points(r)}</b></td></tr>`; }).join('')}</tbody></table>`;
+  return `<div class="row keys"><span class="key top">Top 8: round of 16</span><span class="key mid">9 to 24: knockout playoffs</span><span class="key low">25 to 36: out</span></div><div class="tables">${half(rows.slice(0, 18), 1)}${half(rows.slice(18), 19)}</div>`;
 }
-// Every round side by side. Playoff ties are reversed so each one sits next to the tie it leads to
+// Every round side by side, with the aggregate score in bold and the two legs beside it
 function bracketHtml(cup) {
-  const rounds = [...(cup.past || []), ...(cup.champion === null ? [cup.ko] : [])];
-  const side = (i, s, k) => `<div class="${k.win !== undefined && k.win !== i ? 'lost' : ''}">${i === undefined ? '' : clubShirt(i, 24)}<span>${i === undefined ? '' : clubName(i)}</span><b>${s ?? ''}</b></div>`;
+  const rounds = [...cup.past, ...(cup.champion === null ? [cup.ko] : [])];
+  const side = (k, n) => { const i = [k.a, k.b][n], t = total(k)[n]; return `<div class="${k.win !== undefined && k.win !== i ? 'lost' : ''}">${i === undefined ? '' : clubShirt(i, 24)}<span>${i === undefined ? '' : clubName(i)}</span>${k.legs.length > 1 ? `<i>${k.legs.map((l) => l[n]).join(' ')}</i>` : ''}<b>${k.legs.length ? t : ''}</b></div>`; };
   return `<div class="bracket">${ROUNDS.map((name, n) => {
-    const r = rounds[n], size = n ? 16 >> n : 8, list = r ? (n ? r.ties : [1, 8, 5, 4, 3, 6, 7, 2].map((seed) => r.ties[8 - seed])) : Array(size).fill({});
-    return `<section><h3>${name}</h3><div>${list.map((k) => `<div class="tie ${k.a === YOU || k.b === YOU ? 'you' : ''}">${side(k.a, k.s?.[0], k)}${side(k.b, k.s?.[1], k)}${k.pens ? `<small>${clubName(k.win)} on penalties</small>` : ''}</div>`).join('')}</div></section>`;
+    const r = rounds[n], list = r ? r.ties : Array(n ? 16 >> n : 8).fill({ legs: [] });
+    return `<section><h3>${name}</h3><div>${list.map((k) => `<div class="tie ${isMine(k) ? 'you' : ''}">${side(k, 0)}${side(k, 1)}${k.pens ? `<small>${clubName(k.win)} on penalties</small>` : k.extra ? '<small>After extra time</small>' : ''}</div>`).join('')}</div></section>`;
   }).join('')}</div>`;
 }
-const resultsHtml = (cup, d) => `<h2 style="font-size:40px;margin-bottom:16px">Matchday ${d} results</h2><div class="ties" style="grid-template-columns:repeat(3,1fr)">${cup.results[d].map(([a, b, x, y]) => `<div class="tie small ${a === YOU || b === YOU ? 'you' : ''}"><span>${clubName(a)}</span><b class="big">${x} : ${y}</b><span>${clubName(b)}</span></div>`).join('')}</div>`;
+const resultsHtml = (cup, d) => `<h2 style="font-size:40px;margin-bottom:16px">Matchday ${d} results</h2><div class="ties">${cup.results[d].map(([a, b, x, y]) => `<div class="tie small ${a === YOU || b === YOU ? 'you' : ''}"><span>${clubName(a)}</span><b class="big">${x} : ${y}</b><span>${clubName(b)}</span></div>`).join('')}</div>`;
 
 async function cupHub() {
   const cup = G.cup;
@@ -147,34 +167,38 @@ async function cupHub() {
     const next = nextGame(cup), last = cup.day - 1, won = cup.champion === YOU;
     const tabs = [['table', 'Table'], ...(cup.results[last] ? [['results', 'Last results']] : []), ...(cup.ko ? [['rounds', 'Knockouts']] : [])];
     const foe = next && CLUBS[next.foe], foeKit = next && { design: 'Plain', c1: foe[3], c2: '#fff', c3: foe[4] };
-    const v = await ask(`<div class="page cup" style="padding:32px 40px;flex-direction:row;gap:36px;justify-content:flex-start">
-      <div class="col" style="width:400px;gap:20px;flex:none"><div class="row" style="gap:16px">${CUP_ART(96)}<h1 style="font-size:56px">Continental<br>Cup</h1></div>
-        ${next ? `<div class="sheet col" style="padding:22px;gap:14px;align-items:center;text-align:center"><strong style="font-size:18px">${next.name}${cup.ko ? '' : next.home ? ', home' : ', away'}</strong><div class="row" style="gap:14px;justify-content:center">${fig(130, 10, G.teams[0].kit)}<b class="big" style="font-size:40px">v</b>${fig(130, 9, foeKit)}</div><h2 style="font-size:38px">${esc(foe[0])}</h2><span class="mut">Strength ${foe[2]}${cup.ko ? '' : `, ${ordinal(table(cup).findIndex((r) => r.i === next.foe) + 1)} in the table`}</span></div>
-          <button class="play sun" data-v="play">Play match</button>` : `<div class="sheet col" style="padding:26px;align-items:center;text-align:center">${CUP_ART(150)}<h2 style="font-size:44px">${won ? 'You are the champions!' : clubName(cup.champion) + ' win the cup'}</h2><span class="mut">${won ? 'Nobody saw that coming.' : esc(cup.out || '')}</span></div>`}
-        <p style="font-size:18px">You are <strong>${ordinal(place(cup))}</strong> with <strong>${points(cup.rows[YOU])} points</strong>.</p>
+    const v = await ask(`<div class="cupback">${ART.stands}</div><div class="page cup hub">
+      <div class="col hubside"><h1>Champions<br>League</h1>
+        ${next ? `<div class="sheet col nextup"><strong style="font-size:18px">${next.name}, ${next.where}</strong><div class="row" style="gap:14px;justify-content:center">${fig(120, 10, G.teams[0].kit)}<b class="big" style="font-size:40px">v</b>${fig(120, 9, foeKit)}</div><h2 style="font-size:38px">${esc(foe[0])}</h2><span class="mut">${next.leg === 2 ? `After the first leg: you ${next.before[0]}, them ${next.before[1]}` : `Strength ${foe[2]}${cup.ko ? '' : `, ${ordinal(table(cup).findIndex((r) => r.i === next.foe) + 1)} in the table`}`}</span></div>
+          <button class="play sun" data-v="play">Play match</button>` : `<div class="sheet col nextup">${CUP_ART(130)}<h2 style="font-size:40px">${won ? 'You are the champions!' : clubName(cup.champion) + ' are champions'}</h2><span class="mut">${won ? 'Nobody saw that coming.' : esc(cup.out || '')}</span></div>`}
+        <p style="font-size:18px">You ${cup.ko ? 'finished' : 'are'} <strong>${ordinal(place(cup))}</strong> with <strong>${points(cup.rows[YOU])} points</strong>.</p>
         <div class="row" style="margin-top:auto"><button class="ghost grow" data-v="menu">Main menu</button><button class="ghost grow" data-v="again">Start again</button></div></div>
-      <div class="sheet grow" style="padding:20px 26px;overflow:hidden"><div class="seg" style="margin-bottom:14px">${tabs.map(([k, l]) => `<button data-v="tab:${k}" class="${tab === k ? 'on' : ''}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>${tab === 'table' ? tableHtml(cup) : tab === 'results' ? resultsHtml(cup, last) : bracketHtml(cup)}</div></div>`);
+      <div class="sheet grow hubmain" data-scroll="hub${tab}"><div class="seg" style="margin-bottom:14px">${tabs.map(([k, l]) => `<button data-v="tab:${k}" class="${tab === k ? 'on' : ''}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>${tab === 'table' ? tableHtml(cup) : tab === 'results' ? resultsHtml(cup, last) : bracketHtml(cup)}</div></div>`);
     if (v.startsWith('tab:')) tab = v.slice(4);
     if (v === 'menu') return goHome();
-    if (v === 'again' && (await askOver('<div class="box"><h2>Start again?</h2><p>This ends your current cup run.</p><div class="row"><button class="gold" data-v="yes">Start again</button><button class="ghost" data-v="no">Keep playing</button></div></div>')) === 'yes') { store(CUP_SAVE, null); return goHome(); }
+    if (v === 'again' && (await askOver('<div class="box"><h2>Start again?</h2><p>This ends your current run.</p><div class="row"><button class="gold" data-v="yes">Start again</button><button class="ghost" data-v="no">Keep playing</button></div></div>')) === 'yes') { store(CUP_SAVE, null); return goHome(); }
     if (v === 'play') { G.teams[1] = clubTeam(next.foe, G.teams[0].kit); bestFormation(G.teams[1]); paintTeams(G.teams); G.stage = 'lineup'; return; }
   }
 }
+// Match settings: shorter games with no goal limit, and extra time when a tie has to be settled
+function cupMatch(cup) { const next = nextGame(cup); return { length: CUP_TURNS, open: true, decides: !!next.decides, before: next.before || [0, 0] }; }
 async function cupResult() {
-  const m = G.match, cup = G.cup, pens = G.pens && G.pens.kicks.map((k) => k.filter(Boolean).length), [x, y] = m.score, won = pens ? pens[0] > pens[1] : x > y, next = nextGame(cup), was = place(cup), knockout = !!cup.ko;
-  finishRound(cup, x, y, won);
+  const m = G.match, cup = G.cup, pens = G.pens && G.pens.kicks.map((k) => k.filter(Boolean).length), [x, y] = m.score, [p, q] = [x + m.before[0], y + m.before[1]], next = nextGame(cup), was = place(cup), knockout = !!cup.ko;
+  const won = pens ? pens[0] > pens[1] : m.decides ? p > q : x > y;
+  finishRound(cup, { score: [x, y], extra: !!m.over, pens: !!pens, won });
   G.stage = 'hub'; G.match = null; G.pens = null; save();
-  const champ = cup.champion === YOU;
+  const champ = cup.champion === YOU, at = place(cup), lead = x > y ? 'You take a lead into the second leg' : x < y ? 'You have work to do in the second leg' : 'All level before the second leg';
   if (won) cheer();
-  const line = champ ? 'You have won the Continental Cup!' : knockout ? (won ? `You are through to the ${ROUNDS[cup.ko.round].toLowerCase()}` : cup.out) : cup.ko ? (cup.out || (place(cup) <= 8 ? `${ordinal(place(cup))}! Straight into the round of 16` : `${ordinal(place(cup))}, so you go into the playoffs`)) : `You were ${ordinal(was)}. Now you are ${ordinal(place(cup))}`;
-  const asked = ask(`<div class="page cup" id="party" style="align-items:center;justify-content:center;gap:34px;text-align:center">${champ ? CUP_ART(300) : `<div class="row" style="gap:40px">${fig(220, 10, G.teams[0].kit)}<div class="big" style="font-size:130px">${x} : ${y}</div>${fig(220, 9, G.teams[1].kit)}</div>`}<h1 style="font-size:${champ ? 96 : 76}px">${champ ? 'Champions!' : won ? 'You win!' : x === y && !pens ? 'A point each' : 'Beaten'}</h1><p style="font-size:24px">${pens ? `${pens[0]} : ${pens[1]} on penalties. ` : ''}${esc(line)}</p><p style="font-size:18px">${esc(next.name)} against ${esc(G.teams[1].name)}</p><button class="play sun" style="width:420px" data-v="ok">${champ ? 'Lift the cup' : 'See the table'}</button></div>`);
-  if (won) confetti(document.getElementById('party'), [G.teams[0].kit.c1, '#FFD23F', '#fff']);
+  const line = champ ? 'You have won the Champions League!' : knockout ? (!m.decides ? lead : won ? `You are through to the ${ROUNDS[cup.ko.round].toLowerCase()}` : cup.out) : cup.ko ? (cup.out || (at <= 8 ? `${ordinal(at)}! Straight into the round of 16` : `${ordinal(at)}, so you go into the knockout playoffs`)) : `You were ${ordinal(was)}. Now you are ${ordinal(at)}`;
+  const head = champ ? 'Champions!' : m.decides ? (won ? 'You are through!' : 'Knocked out') : won ? 'You win!' : x === y ? 'A draw' : 'Beaten';
+  const asked = ask(`<div class="cupback">${ART.stands}</div><div class="page cup endcard" id="party">${champ ? CUP_ART(280) : `<div class="row" style="gap:40px">${fig(200, 10, G.teams[0].kit)}<div class="big score">${x} : ${y}</div>${fig(200, 9, G.teams[1].kit)}</div>`}<h1>${head}</h1><p style="font-size:24px">${next.leg === 2 ? `${p} : ${q} over the two legs${m.over ? ' after extra time' : ''}. ` : m.over ? 'After extra time. ' : ''}${pens ? `${pens[0]} : ${pens[1]} on penalties. ` : ''}${esc(line)}</p><p style="font-size:18px">${esc(next.name)} against ${esc(G.teams[1].name)}, ${next.where}</p><button class="play sun" style="width:420px" data-v="ok">${champ ? 'Lift the cup' : knockout ? 'See the bracket' : 'See the table'}</button></div>`);
+  if (won && (m.decides || !knockout)) confetti(document.getElementById('party'), [G.teams[0].kit.c1, '#FFD23F', '#fff']);
   await asked;
 }
 async function cupStart() {
   const saved = loadCup();
   if (saved) { G = saved; G.night = prefs.night; return true; }
-  const v = await askOver(`<div class="box"><div class="row" style="gap:20px">${CUP_ART(110)}<h2>Continental Cup</h2></div><p style="max-width:720px;font-size:18px">36 clubs, one table, then knockouts. You take the place of Bodø/Glimt. First you draft a squad, and you keep it for the whole run.</p>
-    <div class="row" style="align-items:stretch;gap:20px"><button class="start" data-v="full"><strong class="big">Full season</strong>All 8 league games, starting from zero points.</button><button class="start" data-v="now"><strong class="big">Take over now</strong>The real table after 6 games. You are ${ordinal(YOU + 1)} with 7 points and 2 games to save the season.</button></div><button class="ghost" data-v="back">Back</button></div>`);
+  const v = await askOver(`<div class="box"><h2>Champions League</h2><p style="max-width:720px;font-size:18px">36 clubs play 8 league games each. The top 8 go to the round of 16, and 9th to 24th meet in the playoffs. Ties are over two legs, then one final. You take the place of Bodø/Glimt, and keep the squad you draft.</p>
+    <div class="row starts"><button class="start" data-v="full"><strong class="big">Full season</strong>All 8 real fixtures, starting from zero points.</button><button class="start" data-v="now"><strong class="big">Take over now</strong>The real table after 6 games. You are ${ordinal(place(newCup(true)))} with 7 points and 2 games to save the season.</button></div><button class="ghost" data-v="back">Back</button></div>`);
   return v === 'back' ? false : v;
 }

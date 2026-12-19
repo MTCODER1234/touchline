@@ -1,5 +1,5 @@
 // The rules of the match and the bot. Nothing in this file touches the page.
-const COLS = 17, ROWS = 11, TURNS = 20, GOALS = 3, ACTIONS = 5;
+const COLS = 17, ROWS = 11, TURNS = 20, GOALS = 3, ACTIONS = 5, EXTRA = 4; // EXTRA is the number of turns in extra time
 const rnd = (n) => Math.floor(Math.random() * n);
 const pickOne = (list) => list[rnd(list.length)];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -78,7 +78,8 @@ function kickOff(G, side) {
 // 20 turns each make 90 minutes, and the clock moves with every action
 function minute(G) {
   const m = G.match, total = m.total || ACTIONS, used = clamp((total - m.actions) / total, 0, 1);
-  return clamp(Math.ceil((m.turn - 1 + (m.side === m.first ? 0 : 0.5) + used * 0.5) * (90 / TURNS)), 1, 90);
+  const at = m.turn - 1 + (m.side === m.first ? 0 : 0.5) + used * 0.5, full = m.over ? m.length - EXTRA : m.length || TURNS;
+  return m.over ? clamp(90 + Math.ceil((at - full) * (30 / EXTRA)), 91, 120) : clamp(Math.ceil(at * (90 / full)), 1, 90);
 }
 function beginTurn(G) {
   const m = G.match;
@@ -248,16 +249,24 @@ function finishShot(G, p, result, blocker) {
   m.owner = (result === 'block' && blocker ? blocker : keeperOf(G, 1 - t)).id;
   return false;
 }
-// Moves on to the next side. Returns 'event', 'end' or 'turn'
+// A quick match stops at three goals. Champions League games always go the distance
+const wonEarly = (m) => !m.open && Math.max(...m.score) >= GOALS;
+const isLevel = (m) => m.score[0] + (m.before?.[0] || 0) === m.score[1] + (m.before?.[1] || 0);
+// Moves on to the next side. Returns 'event', 'extra', 'end' or 'turn'
 function endTurn(G) {
   const m = G.match;
   m.corners = 0; m.corner = false;
   if (m.free && teamOf(G, byId(G, m.free)) === m.side) m.free = null;
-  if (Math.max(...m.score) >= GOALS) return 'end';
+  if (wonEarly(m)) return 'end';
   if (m.side === m.first) { m.side = 1 - m.side; beginTurn(G); return 'turn'; }
-  if (m.turn >= TURNS) return 'end';
+  let extra = false;
+  if (m.turn >= (m.length || TURNS)) {
+    // A cup tie that is level after both legs goes to extra time
+    if (!m.decides || m.over || !isLevel(m)) return 'end';
+    m.over = extra = true; m.length += EXTRA;
+  }
   m.turn++; m.side = m.first; beginTurn(G);
-  return (m.turn - 1) % 4 === 0 ? 'event' : 'turn';
+  return extra ? 'extra' : (m.turn - 1) % 4 === 0 ? 'event' : 'turn';
 }
 
 /* ---------- event cards ---------- */
