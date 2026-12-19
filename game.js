@@ -239,7 +239,7 @@ function dugout(t) {
 }
 function matchScreen() {
   const m = G.match, small = (t) => (G.teams[t].name.length > 12 ? 'style="font-size:24px"' : '');
-  stage.innerHTML = `${ART.stadium}<div class="board">${crest(G.teams[0].badge, 56)}<span class="big" ${small(0)}>${esc(G.teams[0].name)}</span><b class="big" style="background:var(--h1);color:${pale(G.teams[0].kit.c1) ? '#10223F' : '#fff'}">${m.score[0]}</b><b class="big" style="background:var(--a1);color:${pale(G.teams[1].kit.c1) ? '#10223F' : '#fff'}">${m.score[1]}</b><span class="big" ${small(1)}>${esc(G.teams[1].name)}</span>${crest(G.teams[1].badge, 56)}</div>
+  stage.innerHTML = `${ART.stadium}<div class="board">${crest(G.teams[0].badge, 56)}<span class="big" ${small(0)}>${esc(G.teams[0].name)}</span><b class="big" style="background:var(--h1);color:${pale(G.teams[0].kit.c1) ? '#10223F' : '#fff'}">${m.score[0]}</b><time class="big" id="clock"></time><b class="big" style="background:var(--a1);color:${pale(G.teams[1].kit.c1) ? '#10223F' : '#fff'}">${m.score[1]}</b><span class="big" ${small(1)}>${esc(G.teams[1].name)}</span>${crest(G.teams[1].badge, 56)}</div>
     <div id="pitch" style="left:${PX}px;top:${PY}px;width:816px;height:528px">${ART.pitch}<div id="cells"></div>${all(G).filter((p) => p.on).map((p) => `<button class="piece" data-p="${p.id}" id="${p.id}">${fig(46, p.num, G.teams[teamOf(G, p)].kit, p.role === 'GK')}<span>${esc(p.name)}</span></button>`).join('')}<div id="ball">${ballSvg(18)}</div></div>${dugout(0)}${dugout(1)}${ART.lights}
     <button class="corner" style="right:auto;left:16px" data-a="menu">Menu</button><div class="aside" id="side"></div>`;
   fillCrests(); sync();
@@ -262,6 +262,7 @@ function sync() {
     if (odds !== null) el.insertAdjacentHTML('beforeend', `<span class="chip ${tone(odds)}">${pct(odds)}</span>`);
     el.setAttribute('aria-label', `${p.name}, ${POS[p.role]}${p === o ? ', has the ball' : ''}${odds !== null ? ', ' + pct(odds) : ''}`);
   }
+  document.getElementById('clock').textContent = minute(G) + '’';
   const ball = document.getElementById('ball');
   ball.style.left = o.x * C + 31 + 'px'; ball.style.top = o.y * C + 18 + 'px'; ball.style.zIndex = 20;
   const cells = sel && ui.mode === 'move' && m.actions > 0 && !isBot() ? reach(G, sel) : [];
@@ -397,7 +398,7 @@ async function matchShot(p) {
   const kick = finishShot(G, p, result, blocker);
   note = { goal: `${p.name} scores!`, saved: `${keeperOf(G, 1 - t).name} saves it`, wide: `${p.name} misses the target`, post: `${p.name} hits the post`, block: `${p.name} is blocked` }[result];
   ui = { sel: null, mode: null }; save(); matchScreen();
-  if (kick) await toast(`${m.score[0]}  :  ${m.score[1]}`, `${p.name} scores for ${G.teams[t].name}`, 1800);
+  if (kick) await toast(`${m.score[0]}  :  ${m.score[1]}`, `${p.name} scores for ${G.teams[t].name}, ${m.scorers[m.scorers.length - 1].min}’`, 1800);
 }
 
 /* ---------- event cards on screen ---------- */
@@ -437,10 +438,13 @@ async function match() {
     const next = endTurn(G);
     ui = { sel: null, mode: null };
     if (next === 'end') break;
+    if (m.turn === TURNS / 2 + 1 && !m.half) { m.half = true; matchScreen(); beep('whistle'); await toast('Half time', `45’     ${m.score[0]} : ${m.score[1]}`, 1800); }
     if (next === 'event') { G.pendingEvent = true; save(); await showEvent(); G.pendingEvent = false; matchScreen(); }
   }
   beep('whistle');
-  await toast('Full time', `${m.score[0]}  :  ${m.score[1]}`, 1800);
+  const mins = Math.max(...m.score) >= GOALS ? minute(G) : 90;
+  document.getElementById('clock').textContent = mins + '’';
+  await toast('Full time', `${mins}’     ${m.score[0]} : ${m.score[1]}`, 2000);
   G.stage = m.score[0] === m.score[1] ? 'pens' : 'result';
 }
 async function shootout() {
@@ -467,7 +471,7 @@ async function result() {
   const m = G.match, pens = G.pens && G.pens.kicks.map((k) => k.filter(Boolean).length), s = pens || m.score, w = s[0] > s[1] ? 0 : 1, W = G.teams[w];
   store(SAVE, null);
   if (!W.bot) beep('goal');
-  const goals = (t) => m.scorers.filter((g) => g.t === t).map((g) => `${esc(g.name)}, turn ${g.turn}`).join('<br>') || 'No goals';
+  const goals = (t) => m.scorers.filter((g) => g.t === t).map((g) => `${esc(g.name)} ${g.min ? g.min + '’' : ''}`).join('<br>') || 'No goals';
   const v = await ask(`<div class="cheer" style="inset:0">${ART.eventbg}</div><div class="page" style="align-items:center;color:#fff"><div></div><div class="row" style="gap:40px">${crest(W.badge, 240)}${fig(260, 10, W.kit)}</div><h1 style="font-size:88px;text-align:center">${G.duo ? esc(W.name) + ' win' : W.bot ? `${esc(W.name)} win this time` : 'You win!'}</h1>
     <div class="row" style="gap:60px;align-items:flex-start;font-size:19px"><div style="width:320px;text-align:right">${goals(0)}</div><div class="big" style="font-size:84px;text-align:center">${m.score[0]} : ${m.score[1]}${pens ? `<div style="font:500 18px Saira">${pens[0]} : ${pens[1]} on penalties</div>` : ''}</div><div style="width:320px">${goals(1)}</div></div>
     <div class="row"><button class="gold" data-v="again">Rematch, same squads</button><button class="gold" data-v="draft">New draft</button><button class="ghost" data-v="menu">Main menu</button></div></div>`);

@@ -75,9 +75,14 @@ function kickOff(G, side) {
   taker.x = 8; taker.y = 5;
   G.match.owner = taker.id;
 }
+// 20 turns each make 90 minutes, and the clock moves with every action
+function minute(G) {
+  const m = G.match, total = m.total || ACTIONS, used = clamp((total - m.actions) / total, 0, 1);
+  return clamp(Math.ceil((m.turn - 1 + (m.side === m.first ? 0 : 0.5) + used * 0.5) * (90 / TURNS)), 1, 90);
+}
 function beginTurn(G) {
   const m = G.match;
-  m.actions = ACTIONS + m.extra[m.side]; m.extra[m.side] = 0;
+  m.actions = m.total = ACTIONS + m.extra[m.side]; m.extra[m.side] = 0;
   onPitch(G, m.side).forEach((p) => { p.moved = false; p.tackled = false; });
 }
 
@@ -186,7 +191,7 @@ const bench = (G, t) => G.teams[t].squad.filter((p) => !p.on && !p.gone);
 function finishShot(G, p, result, blocker) {
   const m = G.match, t = teamOf(G, p);
   m.actions = 0;
-  if (result === 'goal') { m.score[t]++; m.scorers.push({ t, name: p.name, turn: m.turn }); kickOff(G, 1 - t); return true; }
+  if (result === 'goal') { m.score[t]++; m.scorers.push({ t, name: p.name, turn: m.turn, min: minute(G) }); kickOff(G, 1 - t); return true; }
   m.owner = (result === 'block' && blocker ? blocker : keeperOf(G, 1 - t)).id;
   return false;
 }
@@ -214,7 +219,7 @@ function drawEvent(G) {
   if (kind === 'rumour') { p.mods.push({ by: -10, until: last }); e.text = `${p.name} (${name(t)}) has his mind on other things.`; }
   if (kind === 'var') { m.varCheck = true; m.active.until = 99; e.text = 'The next goal will be checked.'; }
   if (kind === 'speech') { if (level) { m.extra[0]++; m.extra[1]++; } else m.extra[behind] += 2; m.active.until = m.turn; e.text = level ? 'It is level, so both teams get 1 extra action.' : `${name(behind)} get 2 extra actions.`; }
-  if (kind === 'crowd' || kind === 'speech') { m.actions += m.extra[m.side]; m.extra[m.side] = 0; }
+  if (kind === 'crowd' || kind === 'speech') { m.actions += m.extra[m.side]; m.total = m.actions; m.extra[m.side] = 0; }
   return e;
 }
 function injury(G, p, replacement) {

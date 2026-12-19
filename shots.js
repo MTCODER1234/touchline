@@ -26,7 +26,7 @@ function resolveShot({ path, drawTime, lean, pan, d, shoot, keep, read = null })
 function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read = null, title = 'Fool the keeper' }) {
   const S = VIEW[Math.min(d, 7)], s = session, boot = ART.boot.replaceAll('#E14A1F', kit.c1);
   stage.innerHTML = `<div class="fp" id="fp"><div class="world" id="world">${ART.stands}${ART.field}<div class="abs" id="keeper" style="left:622px;top:292px">${fig(196, keeper.num, rivalKit, true)}</div></div>
-    <div class="abs" id="rival" style="left:100px;top:420px;transform-origin:50% 90%">${rival ? fig(250, rival.num, rivalKit) : ''}</div>
+    <div id="rival" style="left:100px;top:420px;transform-origin:50% 90%" class="abs run">${rival ? fig(250, rival.num, rivalKit) : ''}</div>
     <svg class="abs" width="1440" height="900" style="left:0;top:0;pointer-events:none" aria-hidden="true"><path id="trace" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 17"/></svg>
     <svg class="abs" width="180" height="280" style="left:470px;top:722px;transform:rotate(5deg);pointer-events:none" aria-hidden="true">${boot}</svg>
     <svg class="abs" id="foot" width="180" height="280" style="left:790px;top:740px;transform:rotate(8deg);transition:transform .25s ease-out;pointer-events:none" aria-hidden="true">${boot}</svg>
@@ -112,48 +112,85 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
 }
 
 /* ---------- in goal ---------- */
-const FLIGHT = [0, 0.52, 0.62, 0.74, 0.86, 1, 1.14, 1.25];
-const glove = (flip, c) => `<g transform="${flip ? 'translate(200 0) scale(-1 1)' : ''}"><path d="M30 150V92C18 84 10 70 12 60C14 52 24 54 30 64V26C30 16 42 16 43 26V18C44 8 56 8 57 18V24C58 14 70 15 70 26V34C72 26 83 28 83 38V104C83 124 76 132 74 150Z" fill="#fff" stroke="#10223F" stroke-width="5" stroke-linejoin="round"/><path d="M43 28V64M57 26V62M70 36V66" stroke="#10223F" stroke-width="4" stroke-linecap="round"/><path d="M36 78H78V108H36Z" fill="${c}" stroke="#10223F" stroke-width="4"/><path d="M28 140H76V158H28Z" fill="${c}" stroke="#10223F" stroke-width="5"/></g>`;
+const FLIGHT = [0, 0.6, 0.68, 0.76, 0.87, 0.98, 1.1, 1.2]; // seconds for the ball to arrive from each distance
+// One glove, drawn as thick rounded fingers on a palm. The left hand is the same thing flipped
+function glove(colour) {
+  const fingers = 'M34 74L24 34M54 68L50 20M76 68L78 18M97 74L106 32M108 104L134 78';
+  return `<path d="${fingers}" stroke="#10223F" stroke-width="27" stroke-linecap="round"/><rect x="18" y="58" width="96" height="84" rx="30" fill="#10223F"/><path d="${fingers}" stroke="#fff" stroke-width="19" stroke-linecap="round"/><rect x="22" y="62" width="88" height="76" rx="26" fill="#fff"/><path d="M34 70L27 42M54 64L51 32M76 64L77 30M97 70L103 42" stroke="${colour}" stroke-width="7" stroke-linecap="round"/><rect x="36" y="86" width="60" height="30" rx="13" fill="${colour}"/><rect x="26" y="130" width="80" height="26" rx="9" fill="${colour}" stroke="#10223F" stroke-width="5"/>`;
+}
+// Taller posts, so the camera can tilt without showing where they end
+ART.frame = ART.frame.replaceAll('M106 900V110H1334V900', 'M106 1020V110H1334V1020').replace('style="', 'style="overflow:visible;');
+const groundAt = (z) => 330 + 620 / z;
 function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, title = 'You’re in goal' }) {
-  const s = session, z = clamp(d, 1.3, 8), ground = 330 + 620 / z, size = clamp(560 / z, 92, 400), k = Math.min(d, 7);
-  stage.innerHTML = `<div class="fp" id="fp" tabindex="0" aria-label="You are in goal. Move your gloves with the mouse, a finger or the arrow keys" style="cursor:none"><div class="abs" style="inset:0;transform:translateY(-12px)">${ART.stands}${ART.kfield}</div>
-    <div class="abs" id="man" style="left:${720 - size / 2}px;top:${ground - size * 0.93}px;transform-origin:50% 92%">${fig(size, shooter.num, rivalKit)}</div>
-    <div class="abs" id="shotball" style="left:666px;top:0;width:108px;height:108px">${ballSvg(108)}</div>${ART.frame}
-    <svg class="abs" id="gloves" width="260" height="208" viewBox="0 0 200 160" style="left:590px;top:416px;pointer-events:none" aria-hidden="true">${glove(false, kit.c1)}${glove(true, kit.c1)}</svg>
+  const s = session, z = clamp(d, 1.5, 8), ground = groundAt(z), size = clamp(600 / z, 96, 380), k = Math.min(d, 7), o = edge(kit);
+  stage.innerHTML = `<div class="fp" id="fp" tabindex="0" aria-label="You are in goal. Move your gloves with the mouse, a finger or the arrow keys" style="cursor:none"><div class="abs" id="cam" style="inset:0;transform-origin:720px 900px;will-change:transform"><div class="abs" style="inset:0;transform:translateY(-12px)">${ART.stands}${ART.kfield}</div>
+      <div class="abs run" id="man" style="left:${720 - size / 2}px;top:${ground - size * 0.93}px;transform-origin:50% 93%">${fig(size, shooter.num, rivalKit)}</div>
+      <svg class="abs" id="ring" width="1440" height="900" style="left:0;top:0;opacity:0;pointer-events:none" aria-hidden="true"><circle r="60" fill="rgba(255,210,63,.16)" stroke="#FFD23F" stroke-width="7" stroke-dasharray="26 14"/></svg>
+      <div class="abs" id="shade" style="left:666px;top:0;width:108px;height:30px;border-radius:50%;background:#04101F;opacity:.4"></div>
+      <div class="abs" id="shotball" style="left:666px;top:0;width:108px;height:108px">${ballSvg(108)}</div>${ART.frame}</div>
+    <svg class="abs" width="1440" height="900" style="left:0;top:0;pointer-events:none" aria-hidden="true"><g stroke-linecap="round"><path id="armL" stroke="${o}" stroke-width="84"/><path id="armL2" stroke="${kit.c1}" stroke-width="74"/><path id="armR" stroke="${o}" stroke-width="84"/><path id="armR2" stroke="${kit.c1}" stroke-width="74"/></g></svg>
+    <div class="abs" id="hands" style="left:560px;top:430px;width:320px;height:180px;pointer-events:none"><svg id="gloves" width="320" height="180" viewBox="0 0 320 180" style="overflow:visible" aria-hidden="true"><g transform="translate(156 8) scale(-1 1) rotate(8 66 100)">${glove(kit.c1)}</g><g transform="translate(164 8) rotate(8 66 100)">${glove(kit.c1)}</g></svg></div>
     ${tag('left', esc(shooter.name), 'Shooting', shoot, 'var(--hot)')}${tag('right', esc(keeper.name), 'Keeping', keep, 'var(--cool)')}
-    <div id="msg">${head(title, 'Get your gloves to the ball. Watch out for the fake')}</div></div>`;
+    <div id="msg">${head(title, 'Follow the ball with your gloves. He may fake one way first')}</div></div>`;
   fillCrests();
   const $ = (id) => document.getElementById(id), fp = $('fp');
-  const fake = Math.random() < ({ Easy: 0.3, Medium: 0.55, Hard: 0.75 }[level] || 0.55), run = 1.9 + Math.random() * 0.8;
-  const T = FLIGHT[k] * (1 - (shoot - 88) * 0.005) + ({ Easy: 0.12, Hard: -0.05 }[level] || 0);
-  const spread = ((100 - shoot) * 2 + d * 14) * (Math.random() + Math.random() - 1), side = Math.random() < 0.5 ? -1 : 1;
+  const fake = Math.random() < ({ Easy: 0.3, Medium: 0.5, Hard: 0.7 }[level] || 0.5), run = 1.7 + Math.random() * 0.8;
+  const T = FLIGHT[k] * (1 - (shoot - 88) * 0.004) + ({ Easy: 0.12, Hard: -0.06 }[level] || 0);
+  // Better keepers see where it is going sooner
+  const seen = clamp(0.62 - keep * 0.0045, 0.12, 0.5);
+  const side = Math.random() < 0.5 ? -1 : 1, spread = ((100 - shoot) * 2 + d * 12) * (Math.random() + Math.random() - 1);
   const wide = Math.random() < 0.04 + d * 0.025 + (90 - shoot) * 0.004;
-  const target = wide ? { x: side < 0 ? 30 : 1410, y: 220 + Math.random() * 300 } : { x: clamp(720 + side * (90 + Math.pow(Math.random(), 0.7) * 420) + spread, 190, 1250), y: 210 + Math.random() * 500 };
-  const tell = fake ? -side : side, bend = (Math.random() - 0.5) * 120, speed = 330 + keep * 3.7, R = 100 + keep * 0.3;
-  let t = 0, want = { x: 720, y: 520 }, pos = { x: 720, y: 520 }, done = false, caught = false, kicked = false, last = performance.now(), out = null;
-  fp.onpointermove = fp.onpointerdown = (e) => { const b = fp.getBoundingClientRect(); want = { x: ((e.clientX - b.left) / b.width) * 1440, y: ((e.clientY - b.top) / b.height) * 900 }; };
-  fp.onkeydown = (e) => { const v = { ArrowLeft: [-170, 0], ArrowRight: [170, 0], ArrowUp: [0, -130], ArrowDown: [0, 130] }[e.key]; if (v) { e.preventDefault(); want = { x: clamp(want.x + v[0], 160, 1280), y: clamp(want.y + v[1], 170, 780) }; } };
+  const target = wide ? { x: side < 0 ? 30 : 1410, y: 220 + Math.random() * 300 } : { x: clamp(720 + side * (90 + Math.pow(Math.random(), 0.7) * 400) + spread, 200, 1240), y: 220 + Math.random() * 480 };
+  const tell = fake ? -side : side, bend = (Math.random() - 0.5) * 110, top = 900 + keep * 6, R = 92 + keep * 0.25, depth = 2.2 + k * 0.35;
+  let t = 0, want = { x: 720, y: 640 }, pos = { x: 720, y: 640 }, over = 0, result = null, off = null, last = performance.now(), out = null;
+  fp.onpointermove = fp.onpointerdown = (e) => { const b = fp.getBoundingClientRect(); want = { x: clamp(((e.clientX - b.left) / b.width) * 1440, 150, 1290), y: clamp(((e.clientY - b.top) / b.height) * 900, 170, 780) }; };
+  fp.onkeydown = (e) => { const v = { ArrowLeft: [-170, 0], ArrowRight: [170, 0], ArrowUp: [0, -130], ArrowDown: [0, 130] }[e.key]; if (v) { e.preventDefault(); want = { x: clamp(want.x + v[0], 150, 1290), y: clamp(want.y + v[1], 170, 780) }; } };
+  const place = (id, x, y, sc, extra = '') => { $(id).style.transform = `translate(${x - 720}px,${y}px) scale(${sc})${extra}`; };
   function tick(now) {
     if (s !== session || !fp.isConnected) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
-    const gap = Math.hypot(want.x - pos.x, want.y - pos.y), stepPx = Math.min(gap, speed * dt);
-    if (gap > 1 && !done) { pos.x = clamp(pos.x + ((want.x - pos.x) / gap) * stepPx, 150, 1290); pos.y = clamp(pos.y + ((want.y - pos.y) / gap) * stepPx, 160, 800); }
-    $('gloves').style.transform = `translate(${pos.x - 720}px,${pos.y - 520}px) rotate(${(pos.x - 720) * 0.03}deg)`;
-    // Run up: a few steps in, then he leans. A fake leans away from where the ball will go
-    const late = clamp((t - run + 0.5) / 0.35, 0, 1), sway = t < run ? Math.sin(t * 5) * 14 * (1 - late) : 0, f = clamp((t - run) / T, 0, 1);
-    $('man').style.transform = `translate(${sway + tell * late * size * 0.16}px,${-Math.abs(Math.sin(t * 9)) * 8 * (t < run ? 1 : 0)}px) rotate(${tell * late * 13}deg) scale(${0.86 + 0.14 * clamp(t / run, 0, 1)})`;
-    if (t >= run && !kicked) { kicked = true; beep('kick'); }
-    const small = clamp(26 / z / 14 + 0.12, 0.14, 0.4), grow = small + (1.25 - small) * Math.pow(f, 1.7), e = Math.pow(f, 1.12), sx = 720 + size * 0.2, sy = ground - 8;
-    let bx = sx + (target.x - sx) * e + bend * Math.sin(Math.PI * f), by = sy + (target.y - sy) * e - Math.sin(Math.PI * f) * 40;
-    if (caught) { bx = pos.x; by = pos.y - 10; }
-    $('shotball').style.transform = `translate(${bx - 720}px,${by - 54}px) scale(${grow}) rotate(${f * 600}deg)`;
-    if (f >= 1 && !done) {
-      done = true;
-      const near = Math.hypot(pos.x - target.x, pos.y - target.y), result = wide ? 'wide' : near < R ? 'saved' : 'goal';
-      caught = result === 'saved';
-      $('msg').innerHTML = { saved: head('What a save!', fake ? 'You didn’t fall for it' : 'Safe hands', true), goal: head('Goal', fake ? `${esc(shooter.name)} sold you the fake` : 'Nothing you could do', true), wide: head('Wide!', 'Let off', true) }[result];
-      if (result === 'goal') $('gloves').style.opacity = 0.75;
-      if (result === 'saved') fp.classList.add('cheer');
+    // Gloves ease towards the pointer, up to a top speed, so they feel quick but not glued to it
+    if (!result) {
+      const gx = want.x - pos.x, gy = want.y - pos.y, gap = Math.hypot(gx, gy), go = Math.min(gap * (1 - Math.exp(-dt * 20)), top * dt);
+      if (gap > 0.5) { pos.x += (gx / gap) * go; pos.y += (gy / gap) * go; }
+    }
+    const lean = (pos.x - 720) / 570;
+    $('hands').style.transform = `translate(${pos.x - 720}px,${pos.y - 520}px) rotate(${lean * 16}deg)`;
+    for (const [id, dir] of [['armL', -1], ['armR', 1]]) {
+      const a = (lean * 16 * Math.PI) / 180, hx = pos.x + dir * 82 * Math.cos(a) - 74 * Math.sin(a), hy = pos.y + 74 * Math.cos(a) + dir * 82 * Math.sin(a), sx = 720 + dir * 210 + lean * 260;
+      const path = `M${hx} ${hy}Q${(hx + sx) / 2 + dir * 60} ${(hy + 960) / 2 + 30} ${sx} 980`;
+      $(id).setAttribute('d', path); $(id + '2').setAttribute('d', path); $(id).style.fill = $(id + '2').style.fill = 'none';
+    }
+    if (!calm.matches) $('cam').style.transform = `translate(${-lean * 34}px,${(520 - pos.y) * 0.04}px) rotate(${lean * -1.6}deg) scale(1.06)`;
+
+    // Run up: he jogs in, then leans. A fake leans away from where the ball will go
+    const f = clamp((t - run) / T, 0, 1), near = clamp(t / run, 0, 1), zt = z + (1 - near) * 1.5, sc = z / zt, gy = groundAt(zt);
+    const late = clamp((t - run + 0.5) / 0.32, 0, 1), px = 720 + (1 - near) * -tell * 60 + tell * late * size * 0.14;
+    $('man').style.transform = `translate(${px - 720}px,${gy - ground - (t < run ? Math.abs(Math.sin(t * 15)) * size * 0.02 : 0)}px) scale(${sc}) rotate(${tell * late * 11}deg)`;
+    if (t >= run && !$('man').classList.contains('kick')) { $('man').classList.remove('run'); $('man').classList.add('kick'); beep('kick'); }
+
+    // The ball grows as it comes closer, the way it would for a real keeper
+    const e = f / (f + (1 - f) * depth), small = clamp(0.62 / z, 0.1, 0.36), sx = px + size * 0.16 * sc, sy = gy - 54 * small;
+    let bx = sx + (target.x - sx) * e + bend * Math.sin(Math.PI * e), by = sy + (target.y - sy) * e - Math.sin(Math.PI * e) * 30, grow = small + (1.2 - small) * e, spin = t * 500 * (f > 0 ? 1 : 0.4);
+    if (result) {
+      over += dt;
+      if (result === 'saved' && off) { bx = off.x + off.vx * over; by = off.y + off.vy * over + 900 * over * over; grow = 1.2 - Math.min(0.5, over * 0.6); }
+      else if (result === 'saved') { bx = pos.x; by = pos.y + 16; grow = 1.1; spin = 0; }
+      else { grow = 1.2 + over * 0.5; by += 260 * over * over; $('shotball').style.opacity = clamp(1.4 - over * 1.6, 0, 1); }
+    }
+    place('shotball', bx, by - 54, grow, ` rotate(${spin}deg)`);
+    const floor = groundAt(1 + (z - 1) * (1 - f)), low = Math.min(860, floor);
+    place('shade', bx, low - 15, grow * 0.9); $('shade').style.opacity = result ? 0 : 0.35 * (1 - f * 0.6);
+    const ring = $('ring').firstChild, show = f > seen && !result;
+    $('ring').style.opacity = show ? 1 : 0;
+    ring.setAttribute('cx', target.x); ring.setAttribute('cy', target.y); ring.setAttribute('r', 150 - 85 * clamp((f - seen) / (1 - seen), 0, 1));
+
+    if (f >= 1 && !result) {
+      const gap = Math.hypot(pos.x - target.x, pos.y - target.y);
+      result = wide ? 'wide' : gap < R ? 'saved' : 'goal';
+      if (result === 'saved' && gap > R * 0.55) { const dx = target.x - pos.x || side; off = { x: target.x, y: target.y, vx: Math.sign(dx) * 700, vy: -420 }; }
+      if (result === 'saved') { $('gloves').classList.add('pop'); fp.classList.add('cheer'); }
+      $('msg').innerHTML = { saved: head(off ? 'Tipped away!' : 'What a save!', fake ? 'You didn’t fall for the fake' : off ? 'Just got a hand to it' : 'Safe hands', true), goal: head('Goal', fake ? `${esc(shooter.name)} sold you the fake` : gap < R * 1.6 ? 'So close' : 'Right in the corner', true), wide: head('Wide!', 'Let off', true) }[result];
       beep(result === 'goal' ? 'groan' : 'goal');
       setTimeout(() => { if (s === session) out(result); }, 1900);
     }
