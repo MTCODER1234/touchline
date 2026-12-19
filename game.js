@@ -29,16 +29,20 @@ async function startScreen() {
   const kits = [{ c1: '#E14A1F', c2: '#FFFFFF', c3: '#FFFFFF', design: 'Sleeves' }, { c1: '#2350C8', c2: '#5DB7E8', c3: '#FFFFFF', design: 'Plain' }];
   const badges = [{ shape: 'Classic', pattern: 'Stripes', icon: 'Wave', c1: '#E14A1F', c2: '#FFFFFF' }, { shape: 'Hexagon', pattern: 'Halves', icon: 'Bolt', c1: '#2350C8', c2: '#5DB7E8' }];
   for (;;) {
-    setNight(prefs.night); paintTeams(kits.map((kit) => ({ kit })));
-    const old = loadSave(), opt = (v, label, on) => `<button class="opt grow ${on ? 'on' : ''}" data-v="${v}" aria-pressed="${!!on}">${label}</button>`;
-    const at = (x, y, n, t, size, gk) => `<div style="position:absolute;left:${x}px;top:${y}px">${fig(size, n, kits[t], gk)}</div>`;
-    const asked = ask(`<div class="side"><h1 style="font-size:104px">Touchline</h1>
-      <div class="row"><button class="mode ${prefs.mode === 'solo' ? 'on' : ''}" data-v="solo" aria-pressed="${prefs.mode === 'solo'}"><span class="big">1 player</span><span class="mut">Against a bot</span></button><button class="mode ${prefs.mode === 'duo' ? 'on' : ''}" data-v="duo" aria-pressed="${prefs.mode === 'duo'}"><span class="big">2 players</span><span class="mut">On one device</span></button></div>
-      ${prefs.mode === 'solo' ? `<div><span class="lab">Bot difficulty</span><div class="row">${['Easy', 'Medium', 'Hard'].map((l) => opt('level:' + l, l, prefs.level === l)).join('')}</div></div>` : ''}
-      <div><span class="lab">Kick off</span><div class="row">${opt('day', 'Day', !prefs.night)}${opt('night', 'Night', prefs.night)}</div></div>
-      <button class="gold" style="min-height:66px;font-size:22px" data-v="new">Create your team</button>
-      <div class="row">${old ? '<button class="ghost grow" data-v="resume">Continue last game</button>' : ''}<button class="ghost grow" data-v="help">How to play</button></div><div id="install"></div></div>
-      <div style="left:600px;top:0;width:840px;height:900px;overflow:hidden" aria-hidden="true">${ART.start}${at(455, 366, 25, 1, 160, true)}${at(290, 190, 3, 1, 140)}${at(310, 570, 95, 1, 140)}${at(120, 380, 9, 0, 190)}${at(40, 120, 7, 0, 140)}${at(30, 670, 8, 0, 140)}<div style="position:absolute;left:280px;top:530px">${ballSvg(44)}</div></div>`);
+    setNight(prefs.night);
+    const old = loadSave(), m = old?.match, seg = (name, list) => `<div class="seg" role="group" aria-label="${name}">${list.map(([v, label, on]) => `<button data-v="${v}" class="${on ? 'on' : ''}" aria-pressed="${!!on}">${label}</button>`).join('')}</div>`;
+    const looks = [0, 1].map((t) => old?.teams[t].kit || prefs.teams?.[t]?.kit || kits[t]), where = old && (m ? `${esc(old.teams[0].name)} ${m.score[0]} : ${m.score[1]} ${esc(old.teams[1].name)}, ${minute(old)}’` : old.stage === 'draft' ? `Draft, round ${old.draft.round + 1} of ${DRAFT.length}` : 'Pick your lineup');
+    paintTeams(looks.map((kit) => ({ kit })));
+    const sun = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M5 19l1.700-1.700M17.300 6.700L19 5"/></svg>', moon = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4A7 7 0 0 0 20 14.500Z"/></svg>';
+    const logo = (dx, dy, fill, w) => `<text x="${480 + dx}" y="${178 + dy}" text-anchor="middle" font-family="Saira Extra Condensed, Arial Narrow, sans-serif" font-weight="800" font-size="210" fill="${fill}" stroke="${w ? '#0B1A3A' : fill}" stroke-width="${w || 22}" stroke-linejoin="round" paint-order="stroke">Touchline</text>`;
+    const asked = ask(`<div class="fp" style="cursor:default"><div class="world">${ART.stands}${ART.field}</div></div>
+      <div style="left:-16px;top:396px" aria-hidden="true">${fig(478, 10, looks[0])}</div><div style="left:978px;top:396px" aria-hidden="true">${fig(478, 9, looks[1])}</div>
+      <h1 style="left:240px;top:14px" aria-label="Touchline"><svg width="960" height="230" viewBox="0 0 960 230" aria-hidden="true">${logo(0, 13, '#E5391B', 0)}${logo(0, 0, '#fff', 22)}</svg></h1>
+      <div style="left:450px;top:${old ? 262 : 300}px;width:540px;display:flex;flex-direction:column;gap:20px">
+        ${old ? `<button class="play sun" data-v="resume">Continue<small>${where}</small></button>` : ''}
+        <button class="play" data-v="new">${old ? 'New game' : 'Play'}</button>
+        <div class="sheet col" style="padding:18px;gap:12px">${seg('Players', [['solo', '1 player', prefs.mode === 'solo'], ['duo', '2 players', prefs.mode === 'duo']])}${prefs.mode === 'solo' ? seg('Bot difficulty', ['Easy', 'Medium', 'Hard'].map((l) => ['level:' + l, l, prefs.level === l])) : ''}${seg('Kick off', [['day', sun + 'Day', !prefs.night], ['night', moon + 'Night', prefs.night]])}</div>
+        <button class="ghost" data-v="help">How to play</button><div id="install"></div></div>`);
     showInstall();
     const v = await asked;
     if (v === 'install') await install();
@@ -47,7 +51,7 @@ async function startScreen() {
     if (v.startsWith('level:')) prefs.level = v.slice(6);
     store(SAVE + '-prefs', prefs);
     if (v === 'help') await askOver(RULES);
-    if (v === 'resume') { G = old; return run(); }
+    if (v === 'resume') { G = old; G.night = prefs.night; return run(); }
     if (v === 'new') { const teams = await makeTeams(badges, kits); if (teams) { newGame(teams); return run(); } }
   }
 }
@@ -89,8 +93,8 @@ async function editTeam(team, t, other) {
       + part('Main colour', dots('b1', b.c1)) + part('Second colour', dots('b2', b.c2));
     const kitTab = part('Shirt design', `<div class="tiles">${Object.keys(DESIGNS).map((n) => tile('design', n, shirt('', { ...k, design: n }, 54), k.design === n)).join('')}</div>`)
       + part('Shirt colour', dots('k1', k.c1, other?.kit.c1)) + part('Design colour', dots('k2', k.c2)) + part('Shorts colour', dots('k3', k.c3));
-    const asked = ask(`<div style="inset:0 820px 0 0;background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:36px"><div class="row" style="gap:20px">${crest(b, 340)}${fig(240, 10, k)}</div><div class="big" id="shown" style="font-size:72px;max-width:560px;text-align:center;overflow-wrap:anywhere">${esc(team.name)}</div></div>
-      <div style="inset:0 0 0 620px;padding:40px 72px;display:flex;flex-direction:column;justify-content:space-between"><h1>${prefs.mode === 'duo' ? `Player ${t + 1}, create your team` : 'Create your team'}</h1>
+    const asked = ask(`<div class="grass" style="inset:0 820px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:36px"><div class="row" style="gap:20px">${crest(b, 340)}${fig(240, 10, k)}</div><div class="big" id="shown" style="font-size:72px;max-width:560px;text-align:center;overflow-wrap:anywhere">${esc(team.name)}</div></div>
+      <div class="sheet" style="inset:0 0 0 620px;border-radius:0;padding:40px 72px;display:flex;flex-direction:column;justify-content:space-between"><h1>${prefs.mode === 'duo' ? `Player ${t + 1}, create your team` : 'Create your team'}</h1>
       <div><label for="team">Team name</label><input id="team" maxlength="18" autocomplete="off" value="${esc(team.name)}"></div>
       <div class="row">${['Badge', 'Kit'].map((n) => `<button class="opt grow ${tab === n ? 'on' : ''}" data-v="tab:${n}" aria-pressed="${tab === n}">${n}</button>`).join('')}</div>
       <div style="height:470px;display:flex;flex-direction:column;justify-content:${tab === 'Kit' ? 'flex-start;gap:30px' : 'space-between'}">${tab === 'Kit' ? kitTab : badgeTab}</div>
@@ -117,12 +121,13 @@ async function editTeam(team, t, other) {
 const POS = { GK: 'Goalkeeper', DEF: 'Defender', MID: 'Midfielder', ATT: 'Attacker' };
 const statList = (p) => (p.pos === 'GK' ? [['Keeping', p.keep], ['Passing', p.pass], ['Pace', p.pace]] : [['Pace', p.pace], ['Passing', p.pass], ['Shooting', p.shoot], ['Defending', p.def]]);
 const statHtml = (list) => list.map(([l, v]) => `<span class="stat"><b>${v}</b>${l}</span>`).join('');
-const plainKit = () => { const c = G.night ? '#D5E1F3' : '#10223F'; return { c1: c, c2: c, c3: c, design: 'Plain' }; };
-function card(p, { v, on, off, kit = plainKit() } = {}) {
+const POS_COLOUR = { GK: '#D99A00', DEF: '#2350C8', MID: '#1B7F45', ATT: '#D2330F' };
+const plainKit = (pos) => ({ c1: POS_COLOUR[pos], c2: '#fff', c3: '#fff', design: 'Plain' });
+function card(p, { v, on, off, kit = plainKit(p.pos) } = {}) {
   const tagName = v ? 'button' : 'div', attrs = v ? `data-v="${v}" aria-pressed="${!!on}" ${off ? 'disabled' : ''}` : '';
-  return `<${tagName} class="pcard ${on ? 'on' : ''}" ${attrs}><span class="top">${POS[p.pos]}<b>${p.r}</b></span><span style="align-self:center">${shirt(p.num, kit, 150)}</span><span class="name" style="${p.name.length > 10 ? 'font-size:30px' : ''}">${esc(p.name)}</span><span class="stats">${statHtml(statList(p))}</span><span class="price">${p.academy ? (p.wonder ? 'Wonderkid!' : 'Academy') : euro(p.price)}</span></${tagName}>`;
+  return `<${tagName} class="pcard ${p.pos} ${on ? 'on' : ''}" ${attrs}><span class="top">${POS[p.pos]}<b>${p.r}</b></span><span style="align-self:center">${shirt(p.num, kit, 150)}</span><span class="name" style="${p.name.length > 10 ? 'font-size:30px' : ''}">${esc(p.name)}</span><span class="stats">${statHtml(statList(p))}</span><span class="price">${p.academy ? (p.wonder ? 'Wonderkid!' : 'Academy') : euro(p.price)}</span></${tagName}>`;
 }
-const mystery = (on) => `<button class="pcard ${on ? 'on' : ''}" data-v="mystery" aria-pressed="${!!on}"><span class="top">Academy</span><span class="grow big" style="align-self:center;display:flex;align-items:center;font-size:170px;color:var(--hot)" aria-hidden="true">?</span><span class="name">Mystery</span><span style="padding:4px 18px 12px;font-size:15px" class="mut">Random stats</span><span class="price">Free</span></button>`;
+const mystery = (on) => `<button class="pcard ACA ${on ? 'on' : ''}" data-v="mystery" aria-pressed="${!!on}"><span class="top">Academy<b>?</b></span><span class="grow big" style="align-self:center;display:flex;align-items:center;font-size:170px;color:#5B3191" aria-hidden="true">?</span><span class="name">Mystery</span><span style="padding:4px 18px 12px;font-size:15px" class="mut">Random stats</span><span class="price">Free</span></button>`;
 const purse = (t, right) => { const T = G.teams[t], txt = `<div class="purse" style="text-align:${right ? 'right' : 'left'}">${esc(T.name)}<b>${euro(T.money)}</b></div>`; return `<div class="row" style="width:400px;gap:16px;justify-content:${right ? 'flex-end' : 'flex-start'}">${right ? txt + crest(T.badge, 72) : crest(T.badge, 72) + txt}</div>`; };
 const ROUND = { GK: 'a goalkeeper', DEF: 'a defender', MID: 'a midfielder', ATT: 'an attacker', WILD: 'a wildcard', BENCH: 'a bench player' };
 const quit = '<button class="corner" data-v="menu">Menu</button>';
@@ -166,7 +171,7 @@ async function draft() {
       give(loser, second, second?.price);
     } else [0, 1].forEach((t) => give(t, picks[t], picks[t]?.price));
     D.round++; D.cards = null; save();
-    beep('card');
+   
     await askOver(`<div class="box"><h2>New signings</h2><div class="row" style="gap:60px;align-items:flex-start">${[0, 1].map((t) => `<div class="col" style="align-items:center"><div class="row">${crest(G.teams[t].badge, 40)}<strong>${esc(G.teams[t].name)}</strong></div>${card(got[t].p, { kit: G.teams[t].kit })}<span>${got[t].p.academy ? (got[t].p.wonder ? 'A wonderkid, for free!' : 'Free from the academy') : 'Paid ' + euro(got[t].price)}</span></div>`).join('')}</div><button class="gold" data-v="ok">${D.round < DRAFT.length ? 'Next round' : 'Pick your lineup'}</button></div>`);
   }
   G.teams.forEach(bestFormation);
@@ -178,6 +183,14 @@ async function wildcard(t) {
   stage.innerHTML = '<div class="page"></div>';
   return askOver(`<div class="box"><h2>Wildcard round</h2><p>${esc(T.name)}, choose which deck to open.</p><div class="row">${['DEF', 'MID', 'ATT'].map((p) => `<button class="gold" data-v="${p}">${POS[p]}s</button>`).join('')}</div></div>`);
 }
+// Everyone signed so far, with a grey shirt for each place still to fill
+function squadBox(t) {
+  const T = G.teams[t], plan = { WILD: 'Wildcard', BENCH: 'Bench' };
+  const places = DRAFT.map((kind, i) => { const p = T.squad[i]; return `<div class="place">${p ? fig(78, p.num, T.kit, p.pos === 'GK') : ghost.replace('width="60" height="60"', 'width="78" height="78"')}${p ? `<strong>${esc(p.name)}</strong>` : ''}<span class="mut">${p ? `${POS[p.pos]}, ${p.r}` : plan[kind] || POS[kind]}</span></div>`; }).join('');
+  return `<div class="box" style="padding:34px 40px"><div class="row">${crest(T.badge, 60)}<h2>${esc(T.name)}</h2></div><p>${T.squad.length} of ${DRAFT.length} signed, ${euro(T.money)} left</p><div class="places">${places}</div><div class="row"><button class="gold" data-v="ok">Back to the bidding</button><button class="ghost" data-v="other">See ${esc(G.teams[1 - t].name)}</button></div></div>`;
+}
+async function showSquads(t) { while ((await askOver(squadBox(t))) === 'other') t = 1 - t; }
+
 async function bidding(p, round) {
   let bid = p.price, leader = rnd(2), done = null;
   const limits = G.teams.map((T) => (T.bot ? botLimit(G, T, p, round) : 0)), name = (t) => esc(G.teams[t].name);
@@ -190,7 +203,8 @@ async function bidding(p, round) {
       const up = bid + (Math.random() < 0.3 ? 10 : 5);
       if (up <= limits[t] && up <= T.money) { bid = up; leader = t; } else done = leader;
     } else {
-      const v = await ask(view(`${lead}. ${G.duo ? name(t) + ', your call' : 'Your call'}`, [5, 10, 20].map((n) => `<button class="gold" style="width:160px;min-height:68px;font-size:22px" data-v="${n}" ${bid + n > T.money ? 'disabled' : ''}>+€${n}M</button>`).join('') + '<button class="ghost" style="width:160px;min-height:68px" data-v="0">Drop out</button>'));
+      const v = await ask(view(`${lead}. ${G.duo ? name(t) + ', your call' : 'Your call'}`, [5, 10, 20].map((n) => `<button class="gold" style="width:160px;min-height:68px;font-size:22px" data-v="${n}" ${bid + n > T.money ? 'disabled' : ''}>+€${n}M</button>`).join('') + '<button class="ghost" style="width:160px;min-height:68px" data-v="0">Drop out</button><button class="opt on" style="width:160px;min-height:68px" data-v="squad">View squad</button>'));
+      if (v === 'squad') { await showSquads(t); continue; }
       if (+v) { bid += +v; leader = t; } else done = leader;
     }
   }
@@ -215,7 +229,7 @@ async function pickLineup(T) {
       <div class="row" style="gap:32px;align-items:stretch"><div style="position:relative;width:1010px;height:640px;border-radius:14px;overflow:hidden;border:4px solid #fff;background:#429E50 conic-gradient(#55B35F 25%,#429E50 0 50%,#55B35F 0 75%,#429E50 0) 0 0/${C * 2}px ${C * 2}px">
         <svg width="1002" height="632" viewBox="0 0 1002 632" style="position:absolute;inset:0" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="4"><path d="M0 116H210V516H0M0 206H80V426H0"/><path d="M1002 216A100 100 0 0 0 1002 416"/></g></svg>
         ${slots.map((s, i) => `<div style="position:absolute;left:${[0, 0, 250, 0, 0, 540, 0, 820][s.x] + 14}px;top:${s.y * 57 - 10}px">${man(who(T.line[i]), s)}</div>`).join('')}</div>
-        <div class="col grow" style="background:var(--panel);border-radius:14px;padding:22px"><h2 style="font-size:34px">Bench</h2><div class="row" style="justify-content:space-between;align-items:flex-start;gap:4px">${subs.map((p) => man(p)).join('')}</div><p class="mut">${sel ? 'Now choose who to swap him with.' : 'Select two players to swap them.'} Anyone out of position loses 15 from every stat.</p>${sel ? `<h3 style="font-size:30px;margin-top:8px">${esc(who(sel).name)}</h3><span class="mut">${POS[who(sel).pos]}</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${statHtml(statList(who(sel)))}</div>` : ''}<button class="gold" style="margin-top:auto" data-v="go">Kick off</button></div></div></div>`);
+        <div class="sheet col grow" style="padding:22px"><h2 style="font-size:34px">Bench</h2><div class="row" style="justify-content:space-between;align-items:flex-start;gap:4px">${subs.map((p) => man(p)).join('')}</div><p class="mut">${sel ? 'Now choose who to swap him with.' : 'Select two players to swap them.'} Anyone out of position loses 15 from every stat.</p>${sel ? `<h3 style="font-size:30px;margin-top:8px">${esc(who(sel).name)}</h3><span class="mut">${POS[who(sel).pos]}</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${statHtml(statList(who(sel)))}</div>` : ''}<button class="gold" style="margin-top:auto" data-v="go">Kick off</button></div></div></div>`);
     const [k, x] = v.split(':');
     if (k === 'go') return;
     if (k === 'f') { T.formation = x; autoPick(T); sel = null; }
@@ -314,12 +328,12 @@ function humanTurn() {
       const el = e.target.closest('[data-a],[data-c],[data-p],[data-b]');
       if (!el || el.disabled) return;
       const { a, c, p: pid, b } = el.dataset, sel = ui.sel && byId(G, ui.sel), o = byId(G, m.owner);
-      beep('tap');
+     
       if (a === 'menu') return menu(() => sync());
       if (a === 'end') return leave();
       if (m.actions <= 0) return;
       if (a === 'fire') { ui.mode = null; return leave(sel); }
-      if (a === 'tackle') { const r = doTackle(G, sel); beep('kick'); return after(r); }
+      if (a === 'tackle') { const r = doTackle(G, sel); return after(r); }
       if (a) { ui.mode = a; return sync(); }
       if (c && sel) { const [x, y] = c.split(',').map(Number); doMove(G, sel, x, y); note = ''; return after(); }
       if (b) {
@@ -331,10 +345,10 @@ function humanTurn() {
       if (pid) {
         const p = byId(G, pid);
         if (teamOf(G, p) === t) {
-          if (ui.mode === 'pass' && sel === o && p !== sel) { beep('kick'); return after(doPass(G, sel, p)); }
+          if (ui.mode === 'pass' && sel === o && p !== sel) { return after(doPass(G, sel, p)); }
           select(p); return sync();
         }
-        if (p === o && sel && canTackle(G, sel)) { beep('kick'); return after(doTackle(G, sel)); }
+        if (p === o && sel && canTackle(G, sel)) { return after(doTackle(G, sel)); }
         note = `${p.name}, rated ${p.r}. Pace ${stat(G, p, 'pace')}, passing ${stat(G, p, 'pass')}, defending ${stat(G, p, 'def')}.`; sync();
       }
     };
@@ -346,7 +360,7 @@ async function menu(back) {
   if (v === 'quit') { save(); return goHome(); }
   if (v === 'help') await askOver(RULES);
   if (v === 'night') { G.night = !G.night; setNight(G.night); }
-  if (v === 'sound') sound = !sound;
+  if (v === 'sound') setSound(!sound);
   stage.onclick = keep; back();
 }
 
@@ -363,8 +377,8 @@ async function botTurn() {
     ui.sel = a.p.id; sync(); await wait(380);
     if (a.t === 'shoot') return a.p;
     if (a.t === 'move') { doMove(G, a.p, a.x, a.y); note = `${a.p.name} moves`; }
-    if (a.t === 'pass') { note = doPass(G, a.p, a.q).text; beep('kick'); }
-    if (a.t === 'tackle') { note = doTackle(G, a.p).text; beep('kick'); }
+    if (a.t === 'pass') { note = doPass(G, a.p, a.q).text; }
+    if (a.t === 'tackle') { note = doTackle(G, a.p).text; }
     if (a.t === 'sub') { doSub(G, a.p, a.on); note = `${a.on.name} comes on for ${a.p.name}`; ui.sel = a.on.id; matchScreen(); }
     sync(); await wait(820);
   }
@@ -409,14 +423,14 @@ async function showEvent() {
   el.style.cssText = 'inset:0;z-index:20;color:#fff;background:#070C18'; stage.onclick = null;
   el.innerHTML = `${ART.eventbg}<div style="position:absolute;left:0;right:0;top:48px;text-align:center"><h1 style="font-size:68px">Event card</h1></div><div style="position:absolute;left:510px;top:190px;perspective:1600px"><div class="flip"><div>${ART.back}</div><div class="ev"><svg viewBox="0 0 300 190" width="100%" aria-hidden="true">${ART.events[e.kind]}</svg><div><h3 style="color:${colour}">${title}</h3>${text}</div><footer style="background:${colour}">${who}</footer></div></div></div><div class="col" aria-live="polite" style="position:absolute;left:1000px;top:320px;width:380px;gap:18px" id="story"></div>`;
   stage.append(el); fillCrests();
-  await wait(700); el.querySelector('.flip').classList.add('up'); beep('card'); await wait(800);
+  await wait(700); el.querySelector('.flip').classList.add('up'); await wait(800);
   const story = el.querySelector('#story'), say = (s, buttons) => { story.innerHTML = `<h2 style="font-size:42px;line-height:1.1">${esc(s)}</h2>${buttons}`; story.querySelector('button')?.focus({ preventScroll: true }); return clicked(story); };
   const ok = '<button class="gold" data-v="ok">Back to the match</button>';
   if (e.kind === 'injury') {
     let on = null;
     if (p.role !== 'GK') {
       if (G.teams[t].bot) on = subs.filter((q) => q.pos === p.role).sort((a, b) => b.r - a.r)[0] || null;
-      else if (subs.length) { const v = await say(e.text + ' What do you do?', subs.map((q) => `<button class="gold" data-v="${q.id}">Bring on ${esc(q.name)}, ${POS[q.pos].toLowerCase()} ${q.r}</button>`).join('') + '<button class="ghost" style="color:#fff" data-v="stay">Play on, every stat down 20</button>'); on = subs.find((q) => q.id === v) || null; }
+      else if (subs.length) { const v = await say(e.text + ' What do you do?', subs.map((q) => `<button class="gold" data-v="${q.id}">Bring on ${esc(q.name)}, ${POS[q.pos].toLowerCase()} ${q.r}</button>`).join('') + '<button class="ghost" data-v="stay">Play on, every stat down 20</button>'); on = subs.find((q) => q.id === v) || null; }
     }
     const was = p.name; await say(`${was === p.name ? e.text + ' ' : ''}${injury(G, p, on)}`, ok);
   } else await say(e.text, ok);
@@ -427,7 +441,7 @@ async function showEvent() {
 async function match() {
   const m = G.match;
   matchScreen();
-  if (G.fresh) { G.fresh = false; beep('whistle'); await toast('Kick off', `${G.teams[m.first].name} start with the ball`, 1600); }
+  if (G.fresh) { G.fresh = false; await toast('Kick off', `${G.teams[m.first].name} start with the ball`, 1600); }
   if (G.pendingEvent) { await showEvent(); G.pendingEvent = false; matchScreen(); }
   for (;;) {
     save();
@@ -438,10 +452,10 @@ async function match() {
     const next = endTurn(G);
     ui = { sel: null, mode: null };
     if (next === 'end') break;
-    if (m.turn === TURNS / 2 + 1 && !m.half) { m.half = true; matchScreen(); beep('whistle'); await toast('Half time', `45’     ${m.score[0]} : ${m.score[1]}`, 1800); }
+    if (m.turn === TURNS / 2 + 1 && !m.half) { m.half = true; matchScreen(); await toast('Half time', `45’     ${m.score[0]} : ${m.score[1]}`, 1800); }
     if (next === 'event') { G.pendingEvent = true; save(); await showEvent(); G.pendingEvent = false; matchScreen(); }
   }
-  beep('whistle');
+ 
   const mins = Math.max(...m.score) >= GOALS ? minute(G) : 90;
   document.getElementById('clock').textContent = mins + '’';
   await toast('Full time', `${mins}’     ${m.score[0]} : ${m.score[1]}`, 2000);
@@ -456,7 +470,7 @@ async function shootout() {
     return a === b && n(0) !== n(1);
   };
   const marks = (t) => `<div class="row" style="width:620px;justify-content:space-between"><span class="row">${crest(G.teams[t].badge, 56)}<strong style="font-size:22px">${esc(G.teams[t].name)}</strong></span><span class="row">${[...Array(Math.max(5, P.kicks[t].length))].map((_, i) => { const k = P.kicks[t][i]; return `<i style="width:30px;height:30px;border-radius:50%;border:3px solid var(--mut);display:flex;align-items:center;justify-content:center;font:800 20px/1 var(--big);color:#fff;background:${k === undefined ? 'transparent' : k ? '#1E9E4A' : '#B4231A'}">${k === undefined ? '' : k ? '✓' : '×'}</i>`; }).join('')}</span></div>`;
-  const board = (title, button) => ask(`<div style="inset:0">${ART.eventbg}</div><div class="page" style="align-items:center;justify-content:center;gap:40px;color:#fff"><h1 style="font-size:84px">${title}</h1>${marks(0)}${marks(1)}<button class="gold" style="min-width:320px" data-v="ok">${button}</button></div>`);
+  const board = (title, button) => ask(`<div style="inset:0">${ART.eventbg}</div><div class="page clear" style="align-items:center;justify-content:center;gap:40px;color:#fff"><h1 style="font-size:84px">${title}</h1>${marks(0)}${marks(1)}<button class="gold" style="min-width:320px" data-v="ok">${button}</button></div>`);
   while (!over()) {
     save();
     const t = P.next, p = takers[t][P.kicks[t].length % takers[t].length];
@@ -470,9 +484,9 @@ async function shootout() {
 async function result() {
   const m = G.match, pens = G.pens && G.pens.kicks.map((k) => k.filter(Boolean).length), s = pens || m.score, w = s[0] > s[1] ? 0 : 1, W = G.teams[w];
   store(SAVE, null);
-  if (!W.bot) beep('goal');
+  cheer();
   const goals = (t) => m.scorers.filter((g) => g.t === t).map((g) => `${esc(g.name)} ${g.min ? g.min + '’' : ''}`).join('<br>') || 'No goals';
-  const v = await ask(`<div class="cheer" style="inset:0">${ART.eventbg}</div><div class="page" style="align-items:center;color:#fff"><div></div><div class="row" style="gap:40px">${crest(W.badge, 240)}${fig(260, 10, W.kit)}</div><h1 style="font-size:88px;text-align:center">${G.duo ? esc(W.name) + ' win' : W.bot ? `${esc(W.name)} win this time` : 'You win!'}</h1>
+  const v = await ask(`<div class="cheer" style="inset:0">${ART.eventbg}</div><div class="page clear" style="align-items:center;color:#fff"><div></div><div class="row" style="gap:40px">${crest(W.badge, 240)}${fig(260, 10, W.kit)}</div><h1 style="font-size:88px;text-align:center">${G.duo ? esc(W.name) + ' win' : W.bot ? `${esc(W.name)} win this time` : 'You win!'}</h1>
     <div class="row" style="gap:60px;align-items:flex-start;font-size:19px"><div style="width:320px;text-align:right">${goals(0)}</div><div class="big" style="font-size:84px;text-align:center">${m.score[0]} : ${m.score[1]}${pens ? `<div style="font:500 18px Saira">${pens[0]} : ${pens[1]} on penalties</div>` : ''}</div><div style="width:320px">${goals(1)}</div></div>
     <div class="row"><button class="gold" data-v="again">Rematch, same squads</button><button class="gold" data-v="draft">New draft</button><button class="ghost" data-v="menu">Main menu</button></div></div>`);
   if (v === 'menu') return startScreen();

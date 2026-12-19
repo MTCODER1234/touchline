@@ -69,14 +69,14 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
     const side = Math.sign(fly.spot.x - fly.from) || 1, far = Math.abs(fly.spot.x - fly.from);
     fly.diveX = fly.result === 'saved' ? fly.spot.x - 720 - side * 88 : lean + side * Math.min(far * 0.7, fly.reachPx * 0.6);
     fly.diveY = fly.result === 'saved' ? (fly.spot.y - 385) * 0.7 : 0; fly.tilt = side * Math.min(72, far * 0.4);
-    path = []; draw(); phase = 'fly'; beep('kick'); $('foot').style.transform = 'translate(-70px,-60px) rotate(-14deg)';
+    path = []; draw(); phase = 'fly'; $('foot').style.transform = 'translate(-70px,-60px) rotate(-14deg)';
   }
   function finish(result) {
     phase = 'done';
     const wrong = fly && lean * (fly.spot.x - 720) < 0 && Math.abs(lean) > 35;
     const text = { goal: ['GOAL!', wrong ? 'You sent him the wrong way' : fly?.bend > 70 ? 'He never saw the bend' : 'Too good for him'], saved: ['Saved!', fly?.time > 0.85 ? 'He had time to get there' : 'He read it'], wide: ['Missed!', 'Off target'], post: ['Off the post!', 'So close'], block: ['Blocked!', rival ? `${esc(rival.name)} got there first` : ''] }[result];
-    say(text[0], text[1], true); beep(result === 'goal' ? 'goal' : 'groan');
-    if (result === 'goal') fp.classList.add('cheer');
+    say(text[0], text[1], true);
+    if (result === 'goal') { fp.classList.add('cheer'); cheer(); }
     setTimeout(() => { if (s === session) out(result); }, 1900);
   }
   function tick(now) {
@@ -167,7 +167,7 @@ function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, title
     const f = clamp((t - run) / T, 0, 1), near = clamp(t / run, 0, 1), zt = z + (1 - near) * 1.5, sc = z / zt, gy = groundAt(zt);
     const late = clamp((t - run + 0.5) / 0.32, 0, 1), px = 720 + (1 - near) * -tell * 60 + tell * late * size * 0.14;
     $('man').style.transform = `translate(${px - 720}px,${gy - ground - (t < run ? Math.abs(Math.sin(t * 15)) * size * 0.02 : 0)}px) scale(${sc}) rotate(${tell * late * 11}deg)`;
-    if (t >= run && !$('man').classList.contains('kick')) { $('man').classList.remove('run'); $('man').classList.add('kick'); beep('kick'); }
+    if (t >= run && !$('man').classList.contains('kick')) { $('man').classList.remove('run'); $('man').classList.add('kick'); }
 
     // The ball grows as it comes closer, the way it would for a real keeper
     const e = f / (f + (1 - f) * depth), small = clamp(0.62 / z, 0.1, 0.36), sx = px + size * 0.16 * sc, sy = gy - 54 * small;
@@ -191,7 +191,7 @@ function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, title
       if (result === 'saved' && gap > R * 0.55) { const dx = target.x - pos.x || side; off = { x: target.x, y: target.y, vx: Math.sign(dx) * 700, vy: -420 }; }
       if (result === 'saved') { $('gloves').classList.add('pop'); fp.classList.add('cheer'); }
       $('msg').innerHTML = { saved: head(off ? 'Tipped away!' : 'What a save!', fake ? 'You didn’t fall for the fake' : off ? 'Just got a hand to it' : 'Safe hands', true), goal: head('Goal', fake ? `${esc(shooter.name)} sold you the fake` : gap < R * 1.6 ? 'So close' : 'Right in the corner', true), wide: head('Wide!', 'Let off', true) }[result];
-      beep(result === 'goal' ? 'groan' : 'goal');
+      if (result !== 'wide') cheer(result === 'saved' ? 0.4 : 0.55);
       setTimeout(() => { if (s === session) out(result); }, 1900);
     }
     requestAnimationFrame(tick);
