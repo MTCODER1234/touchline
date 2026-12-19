@@ -59,6 +59,9 @@ const cardFig = (kind, x, y, w, size, num, kit) => { ART.events[kind] = ART.even
 cardFig('knock', 65, 16, [73, 34], 150, 7, { c1: '#E14A1F', c2: '#fff', c3: '#fff', design: 'Sleeves' });
 cardFig('rumour', 80, 62, [80, 62], 70, 10, { c1: '#10223F', c2: '#10223F', c3: '#10223F', design: 'Plain' });
 
+const spokes = Array.from({ length: 14 }, (_, i) => { const a = (i * Math.PI) / 7, b = a + Math.PI / 14; return `M150 150L${150 + 400 * Math.cos(a)} ${150 + 400 * Math.sin(a)}L${150 + 400 * Math.cos(b)} ${150 + 400 * Math.sin(b)}Z`; }).join('');
+ART.events.penalty = `<rect width="300" height="190" fill="#1B7F45"/><path d="${spokes}" fill="#2FA862" opacity=".6"/><path d="${Array.from({ length: 13 }, (_, i) => `M${62 + i * 14.600} 24V112`).join('')}${Array.from({ length: 6 }, (_, i) => `M62 ${34 + i * 15}H238`).join('')}" stroke="#fff" stroke-width="1.500" opacity=".55"/><path d="M58 116V22H242V116" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round"/><path d="M0 118H300" stroke="#fff" stroke-width="5"/><ellipse cx="150" cy="172" rx="34" ry="8" fill="#fff"/>${ballSvg(62).replace('<svg ', '<svg x="119" y="108" ')}`;
+
 /* ---------- asking the player something ---------- */
 // Draws a screen and waits for a click on anything with data-v
 function ask(html) {

@@ -109,35 +109,52 @@ function between(a, b) {
   return cells;
 }
 function inTheWay(G, a, b, t) { return between(a, b).map((c) => at(G, c.x, c.y)).filter((p) => p && teamOf(G, p) !== t); }
-// Every square after the first costs about 12%, so 5 squares is about 50%. Weaker passers lose a little more
+// Every square after the first costs about 6%, so 6 squares is about 70%. Weaker passers lose a little more
 function passBase(G, p, d) {
-  const loss = 12.5 + (90 - stat(G, p, 'pass')) / 8;
+  const loss = 6 + (90 - stat(G, p, 'pass')) / 15;
   let c = d <= 1 ? 100 : 100 - loss * (d - 1);
   if (G.match.rainUntil >= G.match.turn) c -= 10;
   return clamp(c, 5, 100) / 100;
 }
+// Each opponent standing next to a player makes him harder to find
+const marking = (G, to, t) => Math.max(0.6, 1 - 0.1 * onPitch(G, 1 - t).filter((q) => dist(q, to) === 1).length);
 function passOdds(G, p, to) {
-  return inTheWay(G, p, to, teamOf(G, p)).reduce((c, foe) => c * duel(stat(G, p, 'pass'), stat(G, foe, 'def') - 10), passBase(G, p, dist(p, to)));
+  return inTheWay(G, p, to, teamOf(G, p)).reduce((c, foe) => c * duel(stat(G, p, 'pass'), stat(G, foe, 'def') - 10), passBase(G, p, dist(p, to)) * marking(G, to, teamOf(G, p)));
 }
+// A long ball sails over everyone, but it is harder to place and to bring down with opponents close by
+const LOB_MIN = 3;
+function lobOdds(G, p, to) {
+  const t = teamOf(G, p), crowd = onPitch(G, 1 - t).filter((q) => dist(q, to) === 1).length;
+  let c = 94 - (7 + (90 - stat(G, p, 'pass')) / 12) * (dist(p, to) - 1) - crowd * 9 + (G.match.corner ? 12 : 0);
+  if (G.match.rainUntil >= G.match.turn) c -= 10;
+  return clamp(c, 5, 95) / 100;
+}
+const inBox = (p, t) => (t ? p.x <= 2 : p.x >= 14) && p.y >= 2 && p.y <= 8; // the box that team t attacks
+const isFree = (G, p) => G.match.free === p.id;
+const foulOdds = (G, p) => clamp(0.34 - stat(G, p, 'def') * 0.0022, 0.1, 0.3); // how often a missed tackle is a foul
 function tackleOdds(G, p, foe) { return duel(stat(G, p, 'def'), (stat(G, foe, 'pace') + stat(G, foe, 'pass')) / 2); }
 // Squares from goal: the line counts as 1, the edge of the box is 3
 function goalDist(p, t) { const dx = t ? p.x + 1 : COLS - p.x, dy = Math.max(0, Math.abs(p.y - 5) - 1); return Math.max(dx, dy); }
 const SHOT = [0, 0.9, 0.7, 0.5, 0.35, 0.2, 0.09, 0.06];
 function shotOdds(G, p, t) {
   const keeper = keeperOf(G, 1 - t), d = goalDist(p, t), k = SHOT[Math.min(d, 7)];
-  return clamp(k * (1 + (stat(G, p, 'shoot') - stat(G, keeper, 'keep') - 4) * 0.012), 0.02, 0.95);
+  return clamp(k * (1 + (stat(G, p, 'shoot') - stat(G, keeper, 'keep') - 4) * 0.012) * (isFree(G, p) ? 0.8 : 1), 0.02, 0.95);
 }
+// Everyone can move at least 4 squares and the quickest 7. Whoever has the ball can go up to 5
 function speed(G, p) {
-  const base = clamp(Math.round(stat(G, p, 'pace') / 18), 1, 6);
-  return p.role === 'GK' ? Math.min(2, base) : G.match.owner === p.id ? Math.min(3, base) : base;
+  if (p.role === 'GK') return 3;
+  const base = clamp(Math.round(stat(G, p, 'pace') / 14), 4, 7);
+  return G.match.owner === p.id ? Math.min(5, base) : base;
 }
 function reach(G, p) {
   if (p.moved || isOut(G, p)) return [];
   const t = teamOf(G, p), seen = new Set([p.x + ',' + p.y]), out = [];
+  // A player with the ball has to stop when he runs into a defender
+  const stops = G.match.owner === p.id ? onPitch(G, 1 - t).filter((q) => !isOut(G, q) && q.role !== 'GK') : [];
   let edge = [p];
   for (let step = 0; step < speed(G, p); step++) {
     const next = [];
-    for (const c of edge) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+    for (const c of edge) if (!step || !stops.some((q) => dist(q, c) === 1)) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
       const x = c.x + dx, y = c.y + dy, k = x + ',' + y;
       if (seen.has(k) || x < 0 || y < 0 || x >= COLS || y >= ROWS || at(G, x, y)) continue;
       if (p.role === 'GK' && ((t ? 16 - x : x) > 2 || y < 2 || y > 8)) continue;
@@ -153,14 +170,14 @@ function canTackle(G, p) {
 }
 
 /* ---------- actions ---------- */
-function doMove(G, p, x, y) { p.x = x; p.y = y; p.moved = true; G.match.actions--; }
-function doPass(G, p, to) {
-  const m = G.match, t = teamOf(G, p);
-  m.actions--;
-  for (const foe of inTheWay(G, p, to, t)) {
+function doMove(G, p, x, y) { if (isFree(G, p)) G.match.free = null; p.x = x; p.y = y; p.moved = true; G.match.actions--; }
+function doPass(G, p, to, lob) {
+  const m = G.match, t = teamOf(G, p), odds = lob ? lobOdds(G, p, to) : passBase(G, p, dist(p, to)) * marking(G, to, t);
+  m.actions--; m.free = null; m.corner = false;
+  for (const foe of lob ? [] : inTheWay(G, p, to, t)) {
     if (Math.random() >= duel(stat(G, p, 'pass'), stat(G, foe, 'def') - 10)) { m.owner = foe.id; return { ok: false, text: `${foe.name} cuts out the pass to ${to.name}` }; }
   }
-  if (Math.random() < passBase(G, p, dist(p, to))) { m.owner = to.id; return { ok: true, text: `${p.name} finds ${to.name}` }; }
+  if (Math.random() < odds) { m.owner = to.id; return { ok: true, text: `${p.name} ${lob ? 'picks out' : 'finds'} ${to.name}` }; }
   // A bad pass drops near the target and the closest player gets there first
   const spots = [];
   for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
@@ -177,8 +194,42 @@ function doTackle(G, p) {
   const m = G.match, foe = byId(G, m.owner), win = Math.random() < tackleOdds(G, p, foe);
   m.actions--; p.tackled = true;
   if (win) m.owner = p.id;
+  else if (Math.random() < foulOdds(G, p)) {
+    const pen = inBox(foe, teamOf(G, foe));
+    if (!pen) freeKick(G, foe);
+    m.actions = 0;
+    return { ok: false, foul: pen ? 'pen' : 'free', foe: foe.id, text: `${p.name} brings down ${foe.name}. ${pen ? 'Penalty!' : 'Free kick'}` };
+  }
   return { ok: win, text: win ? `${p.name} wins the ball from ${foe.name}` : `${foe.name} rides the tackle from ${p.name}` };
 }
+/* ---------- set pieces ---------- */
+// The closest empty square to c that passes the test
+function freeSpot(G, c, ok = () => true) {
+  let best = null;
+  for (let x = 0; x < COLS; x++) for (let y = 0; y < ROWS; y++) if (!at(G, x, y) && ok({ x, y }) && (!best || dist({ x, y }, c) < dist(best, c))) best = { x, y };
+  return best;
+}
+// Everyone on the other side stands two squares off the ball
+function freeKick(G, p) {
+  const m = G.match;
+  onPitch(G, 1 - teamOf(G, p)).filter((q) => q.role !== 'GK' && dist(q, p) < 2).forEach((q) => Object.assign(q, freeSpot(G, q, (c) => dist(c, p) >= 2)));
+  m.owner = p.id; m.free = p.id;
+}
+// The best passer goes to the flag, the best shooters go in the box and the defenders pick them up
+function cornerKick(G, t) {
+  const m = G.match, flip = (c) => (t ? { x: 16 - c.x, y: c.y } : c), y = Math.random() < 0.5 ? 0 : 10;
+  const field = (side, key) => onPitch(G, side).filter((p) => p.role !== 'GK' && !isOut(G, p)).sort((a, b) => stat(G, b, key) - stat(G, a, key));
+  const taker = field(t, 'pass')[0], runners = field(t, 'shoot').filter((p) => p !== taker).slice(0, 4), markers = field(1 - t, 'def').slice(0, 5);
+  const plan = [[taker, { x: 16, y }], ...runners.map((p, i) => [p, [{ x: 14, y: 4 }, { x: 14, y: 6 }, { x: 15, y: 3 }, { x: 13, y: 5 }][i]]), ...markers.map((p, i) => [p, [{ x: 15, y: 5 }, { x: 15, y: 4 }, { x: 15, y: 7 }, { x: 14, y: 2 }, { x: 13, y: 7 }][i]])].map(([p, c]) => [p, flip(c)]);
+  const keeper = keeperOf(G, 1 - t); plan.push([keeper, { x: t ? 0 : 16, y: 5 }]);
+  const placed = plan.map(([p]) => p);
+  placed.forEach((p) => { p.x = -9; });
+  for (const [p, c] of plan) { const there = at(G, c.x, c.y); if (there) { const taken = (q) => plan.some(([, k]) => k.x === q.x && k.y === q.y); Object.assign(there, freeSpot(G, there, (q) => !taken(q))); } Object.assign(p, c); }
+  onPitch(G, t).forEach((p) => { p.moved = false; });
+  m.owner = taker.id; m.actions = m.total = 3; m.corner = true; m.corners = (m.corners || 0) + 1;
+}
+const penaltyTaker = (G, t) => onPitch(G, t).filter((p) => p.role !== 'GK').sort((a, b) => stat(G, b, 'shoot') - stat(G, a, 'shoot'))[0];
+
 function doSub(G, off, on, free) {
   Object.assign(on, { on: true, x: off.x, y: off.y, role: off.role, slot: off.slot, moved: true, tackled: false, starter: false, mods: [], miss: -1 });
   Object.assign(off, { on: false, gone: true });
@@ -187,10 +238,12 @@ function doSub(G, off, on, free) {
   if (!free) { m.actions--; m.subs[t]--; }
 }
 const bench = (G, t) => G.teams[t].squad.filter((p) => !p.on && !p.gone);
-// result is goal, saved, wide, post or block. Returns true when the match needs a kick off
+// result is goal, saved, corner, wide, post or block. Returns true when the match needs a kick off
 function finishShot(G, p, result, blocker) {
   const m = G.match, t = teamOf(G, p);
-  m.actions = 0;
+  m.actions = 0; m.free = null; m.corner = false;
+  if (result === 'block' && Math.random() < 0.4) result = 'corner';
+  if (result === 'corner' && m.side === t && (m.corners || 0) < 2) { cornerKick(G, t); return false; }
   if (result === 'goal') { m.score[t]++; m.scorers.push({ t, name: p.name, turn: m.turn, min: minute(G) }); kickOff(G, 1 - t); return true; }
   m.owner = (result === 'block' && blocker ? blocker : keeperOf(G, 1 - t)).id;
   return false;
@@ -198,6 +251,8 @@ function finishShot(G, p, result, blocker) {
 // Moves on to the next side. Returns 'event', 'end' or 'turn'
 function endTurn(G) {
   const m = G.match;
+  m.corners = 0; m.corner = false;
+  if (m.free && teamOf(G, byId(G, m.free)) === m.side) m.free = null;
   if (Math.max(...m.score) >= GOALS) return 'end';
   if (m.side === m.first) { m.side = 1 - m.side; beginTurn(G); return 'turn'; }
   if (m.turn >= TURNS) return 'end';
@@ -218,6 +273,7 @@ function drawEvent(G) {
   if (kind === 'fire') { p.mods.push({ by: 15, until: last }); e.text = `${p.name} (${name(t)}) is on fire.`; }
   if (kind === 'rumour') { p.mods.push({ by: -10, until: last }); e.text = `${p.name} (${name(t)}) has his mind on other things.`; }
   if (kind === 'var') { m.varCheck = true; m.active.until = 99; e.text = 'The next goal will be checked.'; }
+  if (kind === 'penalty') { e.pen = t; m.active.until = 0; e.text = `Handball in the box! ${name(t)} have a penalty.`; }
   if (kind === 'speech') { if (level) { m.extra[0]++; m.extra[1]++; } else m.extra[behind] += 2; m.active.until = m.turn; e.text = level ? 'It is level, so both teams get 1 extra action.' : `${name(behind)} get 2 extra actions.`; }
   if (kind === 'crowd' || kind === 'speech') { m.actions += m.extra[m.side]; m.total = m.actions; m.extra[m.side] = 0; }
   return e;
@@ -238,7 +294,7 @@ function worth(G, p, c, t, canShoot) {
 }
 function botAction(G) {
   const m = G.match, t = m.side, mine = onPitch(G, t).filter((p) => !isOut(G, p)), o = byId(G, m.owner);
-  const noise = { Easy: 0.22, Medium: 0.07, Hard: 0.015 }[G.level] || 0.07, jitter = () => (Math.random() - 0.5) * noise;
+  const noise = { Easy: 0.5, Medium: 0.09, Hard: 0.01 }[G.level] || 0.09, jitter = () => (Math.random() - 0.5) * noise;
   if (m.actions <= 0) return { t: 'end' };
   const options = [];
   if (m.turn > 12 && m.subs[t] > 0) {
@@ -246,15 +302,16 @@ function botAction(G) {
   }
   if (teamOf(G, o) === t) {
     const left = m.actions, stay = worth(G, o, o, t, left > 1);
-    if (goalDist(o, t) <= 6) options.push({ t: 'shoot', p: o, v: shotOdds(G, o, t) - (left > 2 ? 0.1 : 0) + jitter() });
+    if (goalDist(o, t) <= 6) options.push({ t: 'shoot', p: o, v: shotOdds(G, o, t) - (left > 2 && !isFree(G, o) ? 0.1 : 0) + (isFree(G, o) ? 0.08 : 0) + jitter() });
     options.push({ t: 'end', v: worth(G, o, o, t, false) });
     for (const c of reach(G, o)) options.push({ t: 'move', p: o, ...c, v: worth(G, o, c, t, left > 1) * 0.97 + jitter() });
     for (const q of mine) {
       if (q === o) continue;
       const odds = passOdds(G, o, q);
       let best = worth(G, q, q, t, left > 1);
-      if (!q.moved && left > 2) best = Math.max(best, ...near(reach(G, { ...q }), q, 3).map((c) => worth(G, q, c, t, true) * 0.95));
+      if (!q.moved && left > 2) best = Math.max(best, ...near(reach(G, { ...q }), q, 5).map((c) => worth(G, q, c, t, true) * 0.95));
       options.push({ t: 'pass', p: o, q, v: odds * best - (1 - odds) * 0.14 + jitter() });
+      if (dist(o, q) >= LOB_MIN) { const over = lobOdds(G, o, q); options.push({ t: 'lob', p: o, q, v: over * best - (1 - over) * 0.14 + jitter() }); }
     }
     // Send a runner forward when there are actions to spare
     if (left > 2) for (const q of mine) {
@@ -266,25 +323,25 @@ function botAction(G) {
       }
     }
   } else {
-    for (const p of mine) if (canTackle(G, p)) options.push({ t: 'tackle', p, v: 0.4 + tackleOdds(G, p, o) + jitter() });
+    for (const p of mine) if (canTackle(G, p)) options.push({ t: 'tackle', p, v: 0.4 + tackleOdds(G, p, o) - (inBox(o, 1 - t) ? foulOdds(G, p) * (1 - tackleOdds(G, p, o)) : 0) + jitter() });
     const own = { x: t ? 16 : 0, y: 5 }, danger = o.role === 'GK' ? null : o;
+    const threats = onPitch(G, 1 - t).filter((q) => q !== o && q.role !== 'GK').map((q) => ({ x: q.x, y: q.y, w: clamp(0.2 - goalDist(q, 1 - t) * 0.02, 0, 0.16) }));
     for (const p of mine) {
       if (p.moved || p.role === 'GK') continue;
       for (const c of reach(G, p)) {
-        let v = -0.02 * dist(p, c);
+        let v = -0.015 * dist(p, c);
         if (danger) {
-          const d = dist(c, danger), between = Math.abs(c.x - own.x) <= Math.abs(danger.x - own.x);
-          v += d === 1 ? 0.3 + (p.tackled ? 0 : stat(G, p, 'def') / 400) : d === 2 ? 0.08 : 0;
-          if (between) v += 0.12;
-          if (c.y >= 4 && c.y <= 6 && between && d <= 2) v += 0.08;
-          if (p.role === 'ATT') v -= 0.15;
-          const now = dist(p, danger) === 1;
-          if (now) v -= 0.35;
+          const guard = (q) => {
+            const d = dist(q, danger), goalSide = Math.abs(q.x - own.x) <= Math.abs(danger.x - own.x), line = between(danger, own).some((s) => dist(s, q) === 0);
+            const marks = threats.reduce((n, f) => n + (dist(q, f) === 1 ? f.w : 0), 0);
+            return (d === 1 ? 0.34 : d === 2 ? 0.12 : 0) * (goalSide ? 1 : 0.55) + (line ? 0.16 : 0) + marks + (goalSide && Math.abs(q.x - own.x) <= 4 && Math.abs(q.y - 5) <= 3 ? 0.07 : 0);
+          };
+          v += (guard(c) - guard(p)) * (p.role === 'ATT' ? 0.7 : 1);
         } else {
           const home = slotsFor(G.teams[t].formation)[p.slot], hx = t ? 16 - home.x : home.x;
           v += (Math.abs(p.x - hx) - Math.abs(c.x - hx) + Math.abs(p.y - home.y) - Math.abs(c.y - home.y)) * 0.05;
         }
-        if (v > 0.1) options.push({ t: 'move', p, ...c, v: v + jitter() });
+        if (v > 0.05) options.push({ t: 'move', p, ...c, v: v + jitter() });
       }
     }
   }

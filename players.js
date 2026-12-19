@@ -37,6 +37,7 @@ const EVENTS = {
   crowd: ['Home crowd', 'Get 1 extra action next turn.', 'One team', '#B8330F'],
   fire: ['On fire', 'A player gets 15 extra on every stat for 3 turns.', 'One player', '#A3260F'],
   var: ['VAR check', 'The next goal has to be scored twice.', 'Both teams', '#4B2A9B'],
+  penalty: ['Handball', 'One team gets a penalty straight away.', 'One team', '#1B7F45'],
   speech: ['Captain’s speech', 'The losing team gets 2 extra actions next turn.', 'One team', '#0A6446'],
   rumour: ['Transfer rumour', 'A player is distracted. Every stat is down 10 for 3 turns.', 'One player', '#1D5F8C'],
 };

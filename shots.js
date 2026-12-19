@@ -19,100 +19,198 @@ function resolveShot({ path, drawTime, lean, pan, d, shoot, keep, read = null })
   let reachPx = (80 + keep * 1.9 * time) * (0.6 + Math.random()) * KEEPER_EDGE[Math.min(d, 7)];
   if (read !== null) reachPx *= (spot.x < 605 ? -1 : spot.x > 835 ? 1 : 0) === read ? 1.4 : 0.75;
   const inside = spot.x >= 375 && spot.x <= 1065 && spot.y >= 250, post = spot.x > 363 && spot.x < 1077 && spot.y > 238;
-  const result = !inside ? (post ? 'post' : 'wide') : gap < reachPx ? 'saved' : 'goal';
+  const result = !inside ? (post ? 'post' : 'wide') : gap < reachPx ? (gap > reachPx * 0.72 ? 'corner' : 'saved') : 'goal';
   return { result, spot, route, time, from, bend, reachPx, S };
 }
 
-function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read = null, title = 'Fool the keeper' }) {
+// The net stretches around the ball, swings back and settles with the ball sitting inside it
+const dropTo = (t) => Math.min(1, t / 0.6) ** 2;
+function netPath({ x: cx, y: cy }, t) {
+  const push = calm.matches ? 0.25 : Math.min(1, t / 0.09) * (0.28 + 0.72 * Math.exp(-t * 2.6) * Math.cos(t * 9)), by = cy + (452 - cy) * dropTo(t);
+  const at = (x, y) => { const dx = x - cx, dy = y - by, f = push * Math.exp(-(dx * dx + dy * dy) / 9000); return `${(x + dx * f * 1.3).toFixed(1)} ${Math.max(254, y + dy * f * 1.3 - f * 16).toFixed(1)}`; };
+  let d = '';
+  for (let x = 386; x <= 1056; x += 22) { d += 'M' + at(x, 256); for (let y = 274; y <= 474; y += 20) d += 'L' + at(x, y); }
+  for (let y = 274; y <= 474; y += 20) { d += 'M' + at(386, y); for (let x = 408; x <= 1056; x += 22) d += 'L' + at(x, y); }
+  return d;
+}
+const NET = (id, style) => `<svg class="abs" id="${id}" width="1440" height="900" style="left:0;top:0;transform-origin:720px 480px;overflow:visible;pointer-events:none;${style}" aria-hidden="true"><path id="mesh" fill="none" stroke="#fff" stroke-width="2.6"/><path id="frame" d="M375 483V250H1065V483" fill="none" stroke="#FFD23F" stroke-width="16" stroke-linejoin="round"/></svg>`;
+// When you concede, the camera cuts to the front of the goal so you see the ball hit the net behind you
+function concede(fp, keeper, kit, target) {
+  const s = session, spot = { x: 720 - (target.x - 720) * 0.58, y: 285 + (target.y - 220) * 0.32 }, cut = document.createElement('div'), start = performance.now(), dive = spot.x > 720 ? 1 : -1;
+  cut.className = 'abs'; cut.style.cssText = 'inset:0;overflow:hidden';
+  cut.innerHTML = `<div class="abs" id="far" style="inset:0;transform-origin:720px 480px">${ART.stands}${ART.field}<div class="abs" style="left:622px;top:292px;transform:translate(${dive * 60}px,10px) rotate(${dive * 35}deg);transform-origin:50% 90%">${fig(196, keeper.num, kit, true)}</div><div class="abs" id="inball" style="left:666px;top:426px">${ballSvg(108)}</div>${NET('net', '')}</div>`;
+  fp.insertBefore(cut, fp.querySelector('.tag'));
+  (function tick(now) {
+    if (s !== session || !cut.isConnected) return;
+    const t = Math.max(0, (now - start) / 1000 - 0.18), fly = Math.min(1, Math.max(0, now - start) / 180), y = spot.y + (452 - spot.y) * dropTo(t);
+    document.getElementById('inball').style.transform = `translate(${spot.x - 720}px,${y - 480}px) scale(${0.95 - 0.45 * fly}) rotate(${Math.min(t, 0.8) * 300}deg)`;
+    document.getElementById('mesh').setAttribute('d', netPath(spot, t));
+    document.getElementById('far').style.transform = `scale(${1.15 + (calm.matches ? 0 : 0.25 * Math.min(1, t / 1.5))})`;
+    requestAnimationFrame(tick);
+  })(start);
+}
+function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read = null, still = false, wall = false, title = 'One on one' }) {
   const S = VIEW[Math.min(d, 7)], s = session, boot = ART.boot.replaceAll('#E14A1F', kit.c1);
+  // The wall stands between the ball and one side of the goal, so you have to bend it or go over
+  const wallX = wall ? 720 + (Math.random() < 0.5 ? -1 : 1) * 70 : 0, W = wall ? { l: wallX - 170, r: wallX + 170, t: 452, b: 622 } : null;
+  const how = still ? (wall ? 'Flick the ball around the wall or over it' : 'Hold the ball and sway to shift the keeper, then flick') : 'Hold the ball, shuffle it one way, then flick it at goal';
   stage.innerHTML = `<div class="fp" id="fp"><div class="world" id="world">${ART.stands}${ART.field}<div class="abs" id="keeper" style="left:622px;top:292px">${fig(196, keeper.num, rivalKit, true)}</div></div>
+    ${wall ? `<div class="abs" style="left:${W.l - 6}px;top:${W.t - 8}px;display:flex">${[4, 6, 3, 5].map((n) => `<span style="width:88px;display:flex;justify-content:center">${fig(182, n, rivalKit)}</span>`).join('')}</div>` : ''}
     <div id="rival" style="left:100px;top:420px;transform-origin:50% 90%" class="abs run">${rival ? fig(250, rival.num, rivalKit) : ''}</div>
-    <svg class="abs" width="1440" height="900" style="left:0;top:0;pointer-events:none" aria-hidden="true"><path id="trace" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 17"/></svg>
-    <svg class="abs" width="180" height="280" style="left:470px;top:722px;transform:rotate(5deg);pointer-events:none" aria-hidden="true">${boot}</svg>
-    <svg class="abs" id="foot" width="180" height="280" style="left:790px;top:740px;transform:rotate(8deg);transition:transform .25s ease-out;pointer-events:none" aria-hidden="true">${boot}</svg>
-    <button class="abs" id="kickball" aria-label="Ball. Drag it to draw your shot, or aim with the arrow keys and press Enter" style="left:666px;top:742px;width:108px;height:108px;border-radius:50%;touch-action:none">${ballSvg(108)}</button>
+    <svg class="abs" width="1440" height="900" style="left:0;top:0;pointer-events:none" aria-hidden="true"><path id="trace" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/></svg>
+    <div class="abs" id="feet" style="left:0;top:0;pointer-events:none"><svg class="abs" width="180" height="280" style="left:470px;top:722px;transform:rotate(5deg)" aria-hidden="true">${boot}</svg>
+    <svg class="abs" id="foot" width="180" height="280" style="left:790px;top:740px;transform:rotate(8deg);transition:transform .16s ease-out" aria-hidden="true">${boot}</svg></div>
+    <div class="abs" id="shade" style="left:666px;top:781px;width:108px;height:30px;border-radius:50%;background:#04101F;opacity:.35;pointer-events:none"></div>
+    <button class="abs" id="kickball" aria-label="Ball. Hold it and drag to shoot. With a keyboard, press A or D to sway, aim with the arrow keys and press Enter" style="left:666px;top:742px;width:108px;height:108px;border-radius:50%;touch-action:none;cursor:grab">${ballSvg(108)}</button>
+    ${NET('net', 'display:none')}
     ${tag('left', esc(shooter.name), 'Shooting', shoot, 'var(--hot)')}${tag('right', esc(keeper.name), 'Keeping', keep, 'var(--cool)')}
-    <div id="msg">${head(title, 'Look one way, then drag the ball the other')}</div></div>`;
+    <div id="msg">${head(title, how)}</div></div>`;
   fillCrests();
   const $ = (id) => document.getElementById(id), fp = $('fp'), ball = $('kickball');
-  let phase = 'ready', gaze = 0, lean = 0, pan = 0, rush = 0, seen = false, path = [], began = 0, aim = { x: 720, y: 360 }, fly = null, last = performance.now(), out = null;
-  const rushTime = rival ? 3.2 + rival.away * 0.9 : 0;
-  const draw = () => $('trace').setAttribute('d', path.map((p, i) => (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(''));
+  let phase = 'ready', gaze = 0, lean = 0, pan = 0, rush = 0, seen = false, bx = 720, by = 796, path = [], began = 0, aim = { x: 720, y: 360 }, fly = null, last = performance.now(), out = null;
+  const rushTime = rival ? 4.5 + rival.away * 1.1 : 0;
   const point = (e) => { const b = fp.getBoundingClientRect(); return { x: ((e.clientX - b.left) / b.width) * 1440, y: ((e.clientY - b.top) / b.height) * 900 }; };
   const say = (t, text, done) => { $('msg').innerHTML = head(t, text, done); };
-  fp.onpointermove = (e) => {
-    if (phase !== 'ready' && phase !== 'draw') return;
-    const p = point(e); seen = true; gaze = clamp((p.x - 720) / (345 * S), -1, 1);
-    if (phase === 'draw') { const q = path[path.length - 1]; if (Math.hypot(p.x - q.x, p.y - q.y) > 6) path.push(p); draw(); }
-  };
+  function draw() {
+    $('trace').setAttribute('d', path.map((p, i) => (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(''));
+    if (path.length < 2) return;
+    // The line warms up from white to red the harder you flick
+    let len = 0; for (let i = 1; i < path.length; i++) len += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+    const power = clamp(len / ((performance.now() - began) / 1000 + 0.02) / 2200, 0, 1);
+    $('trace').setAttribute('stroke', power > 0.66 ? '#FF5A36' : power > 0.33 ? '#FFD23F' : '#FFFFFF');
+    $('trace').setAttribute('stroke-width', 8 + power * 10);
+  }
   fp.onpointerdown = (e) => {
     const p = point(e);
-    if (phase !== 'ready' || Math.hypot(p.x - 720, p.y - 796) > 85) return;
+    if (phase !== 'ready' || Math.hypot(p.x - bx, p.y - by) > 95) return;
     e.preventDefault(); try { fp.setPointerCapture(e.pointerId); } catch {}
-    path = [{ x: 720, y: 796 }]; began = performance.now(); phase = 'draw';
+    phase = 'hold'; seen = true; ball.style.cursor = 'grabbing';
   };
-  const stop = () => { if (phase === 'draw') { phase = 'ready'; path = []; draw(); } };
+  fp.onpointermove = (e) => {
+    const p = point(e);
+    if (phase === 'hold') {
+      gaze = clamp((p.x - 720) / 210, -1, 1);
+      if (!still) { bx = clamp(p.x, 510, 930); by = clamp(p.y, 745, 825); }
+      if (p.y < 705) { phase = 'draw'; began = performance.now(); path = [{ x: bx, y: by }, p]; draw(); }
+    } else if (phase === 'draw') {
+      const q = path[path.length - 1];
+      if (Math.hypot(p.x - q.x, p.y - q.y) > 5) path.push(p);
+      draw();
+    }
+  };
+  const stop = () => { if (phase === 'draw' || phase === 'hold') { phase = 'ready'; path = []; draw(); ball.style.cursor = 'grab'; } };
   fp.onpointercancel = stop;
   fp.onpointerup = () => {
+    if (phase === 'hold') return stop();
     if (phase !== 'draw') return;
-    if (path[path.length - 1].y > 480 + 60 * S) { stop(); say(title, 'Draw all the way to the goal'); } else shootNow((performance.now() - began) / 1000);
+    if (path[path.length - 1].y > 480 + 50 * S) { stop(); say(title, 'Flick it all the way to the goal'); } else shootNow((performance.now() - began) / 1000);
   };
   ball.onkeydown = (e) => {
-    const step = { ArrowLeft: [-30, 0], ArrowRight: [30, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key];
     if (phase !== 'ready') return;
-    if (step) { e.preventDefault(); aim = { x: clamp(aim.x + step[0], 300, 1140), y: clamp(aim.y + step[1], 150, 470) }; path = [{ x: 720, y: 796 }, aim]; draw(); }
-    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); path = [{ x: 720, y: 796 }, aim]; shootNow(0.35); }
+    const step = { ArrowLeft: [-30, 0], ArrowRight: [30, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key], sway = { a: -1, d: 1 }[e.key.toLowerCase()];
+    if (sway) { gaze = sway; seen = true; }
+    if (step) { e.preventDefault(); began = performance.now(); aim = { x: clamp(aim.x + step[0], 300, 1140), y: clamp(aim.y + step[1], 150, 470) }; path = bendAround(); draw(); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); path = bendAround(); shootNow(0.3); }
   };
+  // Keyboard shots curve past the wall by themselves
+  function bendAround() {
+    const push = wall ? (aim.x < wallX ? -1 : 1) * 330 : 0;
+    return [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => ({ x: bx + (aim.x - bx) * t + push * 4 * t * (1 - t) * 0.6, y: by + (aim.y - by) * t }));
+  }
   function shootNow(drawTime) {
     if (path.length < 2) return stop();
-    fly = { t: 0, ...resolveShot({ path, drawTime, lean, pan, d, shoot, keep, read }) };
-    const side = Math.sign(fly.spot.x - fly.from) || 1, far = Math.abs(fly.spot.x - fly.from);
-    fly.diveX = fly.result === 'saved' ? fly.spot.x - 720 - side * 88 : lean + side * Math.min(far * 0.7, fly.reachPx * 0.6);
-    fly.diveY = fly.result === 'saved' ? (fly.spot.y - 385) * 0.7 : 0; fly.tilt = side * Math.min(72, far * 0.4);
-    path = []; draw(); phase = 'fly'; $('foot').style.transform = 'translate(-70px,-60px) rotate(-14deg)';
+    const line = smoothPath(path);
+    fly = { t: 0, ...resolveShot({ path: line, drawTime, lean, pan, d, shoot, keep, read }) };
+    if (W) { const i = fly.route.findIndex((p) => p.x > W.l + 12 && p.x < W.r - 12 && p.y > W.t + 14 && p.y < W.b - 30); if (i > 0) { fly.result = 'wall'; fly.route = fly.route.slice(0, i + 1); fly.time *= 0.5; } }
+    fly.kmh = Math.round(clamp(138 - drawTime * 75, 62, 128) + (shoot - 85) * 0.8);
+    const side = Math.sign(fly.spot.x - fly.from) || 1, far = Math.abs(fly.spot.x - fly.from), got = fly.result === 'saved' || fly.result === 'corner';
+    fly.diveX = got ? fly.spot.x - 720 - side * 88 : lean + side * Math.min(far * 0.7, fly.reachPx * 0.6);
+    fly.diveY = got ? (fly.spot.y - 385) * 0.7 : 0; fly.tilt = side * Math.min(72, far * 0.4);
+    path = []; draw(); phase = 'fly'; $('foot').style.transform = 'translate(-90px,-84px) rotate(-18deg)';
   }
   function finish(result) {
     phase = 'done';
-    const wrong = fly && lean * (fly.spot.x - 720) < 0 && Math.abs(lean) > 35;
-    const text = { goal: ['GOAL!', wrong ? 'You sent him the wrong way' : fly?.bend > 70 ? 'He never saw the bend' : 'Too good for him'], saved: ['Saved!', fly?.time > 0.85 ? 'He had time to get there' : 'He read it'], wide: ['Missed!', 'Off target'], post: ['Off the post!', 'So close'], block: ['Blocked!', rival ? `${esc(rival.name)} got there first` : ''] }[result];
+    const wrong = fly && lean * (fly.spot.x - 720) < 0 && Math.abs(lean) > 35, kmh = fly ? `, ${fly.kmh} km/h` : '';
+    const text = { goal: ['GOAL!', (fly?.bend > 70 ? 'What a curler' : wrong ? 'You sent him the wrong way' : fly?.kmh > 112 ? 'An absolute rocket' : 'Tucked away') + kmh], saved: ['Saved!', (fly?.time > 0.85 ? 'He had time to get there' : 'He read it') + kmh], corner: ['Tipped behind!', 'Corner'], wide: ['Missed!', 'Off target' + kmh], post: ['Off the post!', 'So close' + kmh], wall: ['Into the wall!', 'Bend it more next time'], block: ['Blocked!', rival ? `${esc(rival.name)} got there first` : ''] }[result];
     say(text[0], text[1], true);
-    if (result === 'goal') { fp.classList.add('cheer'); cheer(); }
-    setTimeout(() => { if (s === session) out(result); }, 1900);
+    if (result === 'goal') { fp.classList.add('cheer'); cheer(); confetti(fp, [kit.c1, kit.c2, '#FFD23F']); }
+    if (['post', 'wall', 'corner', 'saved'].includes(result) && !calm.matches) fp.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(9px,-5px)' }, { transform: 'translate(-7px,4px)' }, { transform: 'translate(0,0)' }], { duration: 260 });
+    setTimeout(() => { if (s === session) out(result); }, result === 'goal' ? 2900 : 1900);
+  }
+  function bulge(t) {
+    $('mesh').setAttribute('d', netPath(fly.spot, t));
+    $('frame').style.opacity = calm.matches ? 1 : 0.5 + 0.5 * Math.cos(t * 14) * Math.exp(-t * 0.8);
   }
   function tick(now) {
     if (s !== session || !fp.isConnected) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (phase === 'ready' || phase === 'draw') {
-      const want = gaze * 135, fooled = Math.abs(lean) > 20 && want * lean < lean * lean;
-      lean += (want - lean) * (1 - Math.exp(-dt * keep * (fooled ? 0.003 : 0.018)));
-      if (phase === 'ready' && !calm.matches) pan += (-gaze * 24 - pan) * (1 - Math.exp(-dt * 6));
-      if (seen && rival) rush = Math.min(1, rush + dt / rushTime);
-      $('keeper').style.transform = `translateX(${lean}px) rotate(${lean * 0.06}deg)`;
+    let zoom = 1;
+    if (phase === 'ready' || phase === 'hold' || phase === 'draw') {
+      // Everything slows down while you flick, so a good shot feels like yours
+      const slow = phase === 'draw' ? 0.4 : 1, want = gaze * 140, fooled = Math.abs(lean) > 20 && want * lean < lean * lean;
+      lean += (want - lean) * (1 - Math.exp(-dt * slow * keep * (fooled ? 0.004 : 0.03)));
+      if (phase !== 'draw' && !calm.matches) pan += (-gaze * 24 - pan) * (1 - Math.exp(-dt * 6));
+      if (seen && rival) rush = Math.min(1, rush + (dt * slow) / rushTime);
+      if (phase === 'ready' && !still) { bx += (720 - bx) * (1 - Math.exp(-dt * 8)); by += (796 - by) * (1 - Math.exp(-dt * 8)); }
+      $('keeper').style.transform = `translateX(${lean}px) rotate(${lean * 0.07}deg)`;
+      ball.style.transform = `translate(${bx - 720}px,${by - 796}px) rotate(${(bx - 720) * 1.1}deg)`;
+      $('shade').style.transform = `translate(${bx - 720}px,${by - 796 + 48}px)`;
+      $('feet').style.transform = `translate(${(bx - 720) * 0.8}px,${(by - 796) * 0.4}px)`;
       if (rush >= 1) { path = []; draw(); finish('block'); }
     }
     $('rival').style.transform = `translate(${rush * 400}px,${rush * 170}px) scale(${0.5 + rush * 0.8})`;
-    $('world').style.transform = `translateX(${pan}px) scale(${S})`;
     if (fly) {
       fly.t = calm.matches ? fly.time + 0.4 : fly.t + dt;
       const k = Math.min(1, fly.t / fly.time), ease = 1 - Math.pow(1 - k, 1.6), n = fly.route.length - 1, i = Math.min(n - 1, Math.floor(ease * n)), m = ease * n - i;
       let x = fly.route[i].x + (fly.route[i + 1].x - fly.route[i].x) * m, y = fly.route[i].y + (fly.route[i + 1].y - fly.route[i].y) * m;
-      const after = clamp((fly.t - fly.time) / 0.4, 0, 1);
-      if (fly.result === 'goal') y += (480 - 18 * S - y) * after * after;
-      if (fly.result === 'post') { x += (x > 720 ? 1 : -1) * 130 * after; y += 120 * after; }
-      ball.style.transform = `translate(${x - 720}px,${y - 796}px) scale(${1 - (1 - 0.4 * S) * ease}) rotate(${ease * 540}deg)`;
-      const g = clamp((fly.t - 0.12) / (fly.time - 0.12), 0, 1), glide = 1 - (1 - g) * (1 - g), from = fly.from - 720;
-      $('keeper').style.transform = `translate(${from + (fly.diveX - from) * glide}px,${fly.diveY * glide}px) rotate(${fly.tilt * glide}deg)`;
+      const after = clamp((fly.t - fly.time) / 0.4, 0, 1), end = fly.result === 'wall' ? 0.35 : 1;
+      zoom = calm.matches ? 1 : 1 + 0.14 * ease * end;
+      const inNet = fly.result === 'goal' && k === 1 ? fly.t - fly.time : 0;
+      if (inNet) { y += (480 - 28 * S - y) * dropTo(inNet); zoom += calm.matches ? 0 : 0.3 * Math.min(1, inNet / 0.5); $('net').style.display = ''; bulge(inNet); }
+      if (fly.result === 'post' || fly.result === 'corner') { x += (x > 720 ? 1 : -1) * 190 * after; y += (fly.result === 'corner' ? -60 : 120) * after; }
+      if (fly.result === 'wall') { x += (x > 720 ? 1 : -1) * 120 * after; y += 150 * after * after; }
+      const at = (v, o) => o + (v - o) * zoom;
+      ball.style.transform = `translate(${at(x, 720) - 720}px,${at(y, 480) - 796}px) scale(${(1 - (1 - 0.4 * S) * ease * end) * zoom * (1 - 0.2 * Math.min(1, inNet * 5))}) rotate(${ease * 720}deg)`;
+      const floor = fly.route[0].y + (480 - fly.route[0].y) * ease * end;
+      $('shade').style.transform = `translate(${at(x, 720) - 720}px,${at(floor, 480) - 796 + 14}px) scale(${1 - 0.65 * ease * end})`;
+      $('feet').style.transform = `translate(${(bx - 720) * 0.8}px,${ease * 120}px)`;
+      const g = clamp((fly.t - 0.1) / (fly.time - 0.1), 0, 1), glide = 1 - (1 - g) * (1 - g), from = fly.from - 720;
+      if (fly.result !== 'wall') $('keeper').style.transform = `translate(${from + (fly.diveX - from) * glide}px,${fly.diveY * glide - Math.sin(Math.PI * g) * 26}px) rotate(${fly.tilt * glide}deg)`;
       if (k === 1 && phase === 'fly') finish(fly.result);
     }
+    $('world').style.transform = $('net').style.transform = `translateX(${pan}px) scale(${S * zoom})`;
     requestAnimationFrame(tick);
   }
   ball.focus({ preventScroll: true });
   requestAnimationFrame(tick);
-  return new Promise((go) => { out = go; });
+  return new Promise((go) => { out = (r) => go(r === 'wall' ? 'block' : r); });
+}
+// Evens out a hand drawn stroke so the ball glides along it
+function smoothPath(path) {
+  let pts = path;
+  for (let n = 0; n < 2; n++) pts = pts.map((p, i) => (i && i < pts.length - 1 ? { x: (pts[i - 1].x + p.x * 2 + pts[i + 1].x) / 4, y: (pts[i - 1].y + p.y * 2 + pts[i + 1].y) / 4 } : p));
+  const len = [0]; for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  const total = len[len.length - 1] || 1, out = [];
+  for (let k = 0, i = 1; k <= 24; k++) {
+    const want = (total * k) / 24;
+    while (i < len.length - 1 && len[i] < want) i++;
+    const m = clamp((want - len[i - 1]) / (len[i] - len[i - 1] || 1), 0, 1);
+    out.push({ x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * m, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * m });
+  }
+  return out;
+}
+function confetti(box, colours) {
+  if (calm.matches) return;
+  for (let i = 0; i < 70; i++) {
+    const c = document.createElement('i');
+    c.style.cssText = `position:absolute;left:${Math.random() * 1440}px;top:-20px;width:12px;height:20px;background:${colours[i % colours.length]};pointer-events:none`;
+    box.append(c);
+    c.animate([{ transform: 'translate(0,0) rotate(0)' }, { transform: `translate(${Math.random() * 300 - 150}px,980px) rotate(${Math.random() * 1400 - 700}deg)` }], { duration: 1500 + Math.random() * 1600, delay: Math.random() * 500, easing: 'ease-in', fill: 'both' });
+  }
 }
 
 /* ---------- in goal ---------- */
-const FLIGHT = [0, 0.6, 0.68, 0.76, 0.87, 0.98, 1.1, 1.2]; // seconds for the ball to arrive from each distance
+const FLIGHT = [0, 0.61, 0.7, 0.8, 0.91, 1.02, 1.14, 1.24]; // seconds for the ball to arrive from each distance
 // One glove, drawn as thick rounded fingers on a palm. The left hand is the same thing flipped
 function glove(colour) {
   const fingers = 'M34 74L24 34M54 68L50 20M76 68L78 18M97 74L106 32M108 104L134 78';
@@ -121,11 +219,11 @@ function glove(colour) {
 // Taller posts, so the camera can tilt without showing where they end
 ART.frame = ART.frame.replaceAll('M106 900V110H1334V900', 'M106 1020V110H1334V1020').replace('style="', 'style="overflow:visible;');
 const groundAt = (z) => 330 + 620 / z;
-function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, title = 'You’re in goal' }) {
+function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall = false, title = 'You’re in goal' }) {
   const s = session, z = clamp(d, 1.5, 8), ground = groundAt(z), size = clamp(600 / z, 96, 380), k = Math.min(d, 7), o = edge(kit);
   stage.innerHTML = `<div class="fp" id="fp" tabindex="0" aria-label="You are in goal. Move your gloves with the mouse, a finger or the arrow keys" style="cursor:none"><div class="abs" id="cam" style="inset:0;transform-origin:720px 900px;will-change:transform"><div class="abs" style="inset:0;transform:translateY(-12px)">${ART.stands}${ART.kfield}</div>
       <div class="abs run" id="man" style="left:${720 - size / 2}px;top:${ground - size * 0.93}px;transform-origin:50% 93%">${fig(size, shooter.num, rivalKit)}</div>
-      <svg class="abs" id="ring" width="1440" height="900" style="left:0;top:0;opacity:0;pointer-events:none" aria-hidden="true"><circle r="60" fill="rgba(255,210,63,.16)" stroke="#FFD23F" stroke-width="7" stroke-dasharray="26 14"/></svg>
+      ${wall ? `<div class="abs" style="left:430px;top:${ground - 40}px;display:flex">${[4, 6, 3].map((n) => `<span style="width:96px;display:flex;justify-content:center">${fig(200, n, kit)}</span>`).join('')}</div>` : ''}
       <div class="abs" id="shade" style="left:666px;top:0;width:108px;height:30px;border-radius:50%;background:#04101F;opacity:.4"></div>
       <div class="abs" id="shotball" style="left:666px;top:0;width:108px;height:108px">${ballSvg(108)}</div>${ART.frame}</div>
     <svg class="abs" width="1440" height="900" style="left:0;top:0;pointer-events:none" aria-hidden="true"><g stroke-linecap="round"><path id="armL" stroke="${o}" stroke-width="84"/><path id="armL2" stroke="${kit.c1}" stroke-width="74"/><path id="armR" stroke="${o}" stroke-width="84"/><path id="armR2" stroke="${kit.c1}" stroke-width="74"/></g></svg>
@@ -136,12 +234,10 @@ function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, title
   const $ = (id) => document.getElementById(id), fp = $('fp');
   const fake = Math.random() < ({ Easy: 0.3, Medium: 0.5, Hard: 0.7 }[level] || 0.5), run = 1.7 + Math.random() * 0.8;
   const T = FLIGHT[k] * (1 - (shoot - 88) * 0.004) + ({ Easy: 0.12, Hard: -0.06 }[level] || 0);
-  // Better keepers see where it is going sooner
-  const seen = clamp(0.62 - keep * 0.0045, 0.12, 0.5);
   const side = Math.random() < 0.5 ? -1 : 1, spread = ((100 - shoot) * 2 + d * 12) * (Math.random() + Math.random() - 1);
   const wide = Math.random() < 0.04 + d * 0.025 + (90 - shoot) * 0.004;
   const target = wide ? { x: side < 0 ? 30 : 1410, y: 220 + Math.random() * 300 } : { x: clamp(720 + side * (90 + Math.pow(Math.random(), 0.7) * 400) + spread, 200, 1240), y: 220 + Math.random() * 480 };
-  const tell = fake ? -side : side, bend = (Math.random() - 0.5) * 110, top = 900 + keep * 6, R = 92 + keep * 0.25, depth = 2.2 + k * 0.35;
+  const tell = fake ? -side : side, bend = (Math.random() - 0.5) * 110, top = 900 + keep * 6, R = 98 + keep * 0.28, depth = 2.9 + k * 0.3 - keep * 0.01; // better keepers read the flight sooner
   let t = 0, want = { x: 720, y: 640 }, pos = { x: 720, y: 640 }, over = 0, result = null, off = null, last = performance.now(), out = null;
   fp.onpointermove = fp.onpointerdown = (e) => { const b = fp.getBoundingClientRect(); want = { x: clamp(((e.clientX - b.left) / b.width) * 1440, 150, 1290), y: clamp(((e.clientY - b.top) / b.height) * 900, 170, 780) }; };
   fp.onkeydown = (e) => { const v = { ArrowLeft: [-170, 0], ArrowRight: [170, 0], ArrowUp: [0, -130], ArrowDown: [0, 130] }[e.key]; if (v) { e.preventDefault(); want = { x: clamp(want.x + v[0], 150, 1290), y: clamp(want.y + v[1], 170, 780) }; } };
@@ -181,18 +277,16 @@ function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, title
     place('shotball', bx, by - 54, grow, ` rotate(${spin}deg)`);
     const floor = groundAt(1 + (z - 1) * (1 - f)), low = Math.min(860, floor);
     place('shade', bx, low - 15, grow * 0.9); $('shade').style.opacity = result ? 0 : 0.35 * (1 - f * 0.6);
-    const ring = $('ring').firstChild, show = f > seen && !result;
-    $('ring').style.opacity = show ? 1 : 0;
-    ring.setAttribute('cx', target.x); ring.setAttribute('cy', target.y); ring.setAttribute('r', 150 - 85 * clamp((f - seen) / (1 - seen), 0, 1));
-
     if (f >= 1 && !result) {
       const gap = Math.hypot(pos.x - target.x, pos.y - target.y);
       result = wide ? 'wide' : gap < R ? 'saved' : 'goal';
       if (result === 'saved' && gap > R * 0.55) { const dx = target.x - pos.x || side; off = { x: target.x, y: target.y, vx: Math.sign(dx) * 700, vy: -420 }; }
       if (result === 'saved') { $('gloves').classList.add('pop'); fp.classList.add('cheer'); }
       $('msg').innerHTML = { saved: head(off ? 'Tipped away!' : 'What a save!', fake ? 'You didn’t fall for the fake' : off ? 'Just got a hand to it' : 'Safe hands', true), goal: head('Goal', fake ? `${esc(shooter.name)} sold you the fake` : gap < R * 1.6 ? 'So close' : 'Right in the corner', true), wide: head('Wide!', 'Let off', true) }[result];
+      if (result === 'goal' && !calm.matches) { const red = document.createElement('div'); red.className = 'abs'; red.style.cssText = 'inset:0;background:#E5391B;pointer-events:none'; fp.append(red); red.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 700, fill: 'forwards' }); $('cam').lastElementChild.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.025)' }, { transform: 'scale(.99)' }, { transform: 'scale(1)' }], { duration: 420 }); }
+      if (result === 'goal') setTimeout(() => { if (s === session) concede(fp, keeper, kit, target); }, 380);
       if (result !== 'wide') cheer(result === 'saved' ? 0.4 : 0.55);
-      setTimeout(() => { if (s === session) out(result); }, 1900);
+      setTimeout(() => { if (s === session) out(off ? 'corner' : result); }, result === 'goal' ? 3100 : 1900);
     }
     requestAnimationFrame(tick);
   }

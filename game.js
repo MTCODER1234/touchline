@@ -4,18 +4,19 @@ const SAVE = 'touchline-v1';
 const prefs = { mode: 'solo', level: 'Medium', night: true, teams: null };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(SAVE + '-prefs')) || {}); } catch {}
 const store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const save = () => store(SAVE, G);
+const save = () => store(G?.cup ? CUP_SAVE : SAVE, G);
 const loadSave = () => { try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; } };
 const setNight = (on) => { stage.className = on ? 'night' : 'day'; };
 const hex = (i) => COLOURS[i][1];
 
 const RULES = `<div class="box" style="max-width:1120px"><h2>How to play</h2><div class="rules">
   <div><h3>Draft</h3>Each round shows 5 players. You both pick in secret. Pick the same one and it goes to a bidding war. Mystery players are free, with random stats.</div>
-  <div><h3>Your turn</h3>You get 5 actions. Each player can move once a turn. Whoever has the ball can move up to 3 squares.</div>
-  <div><h3>Passing</h3>Each square after the first costs about 12%, so 5 squares is about 50%. Opponents in the way can cut it out. A missed pass goes to whoever is closest.</div>
-  <div><h3>Tackling</h3>Stand next to the player with the ball. You both roll 1 to 100 and add your stat, and the higher total wins.</div>
-  <div><h3>Shooting</h3>Look one way to shift the keeper, then drag the ball the other way. Quick strokes are harder to save. A shot ends your turn.</div>
+  <div><h3>Your turn</h3>You get 5 actions. Each player can move once a turn. Most can go 4 to 7 squares, or up to 5 with the ball. You have to stop when you dribble up to a defender.</div>
+  <div><h3>Passing</h3>6 squares is about 70%. Opponents in the way can cut it out. A long ball goes over them, but is harder to land. A missed pass goes to whoever is closest.</div>
+  <div><h3>Tackling</h3>Stand next to the player with the ball. You both roll 1 to 100 and add your stat, and the higher total wins. A bad miss is a foul.</div>
+  <div><h3>Shooting</h3>Hold the ball and shuffle it to shift the keeper, then flick it the other way. Quick flicks are harder to save, and curved ones bend.</div>
   <div><h3>In goal</h3>When the bot shoots, move your gloves to the ball. He may lean the wrong way on purpose.</div>
+  <div><h3>Set pieces</h3>A foul is a free kick, or a penalty in the box. A shot tipped behind is a corner, with 3 extra actions.</div>
   <div><h3>Event cards</h3>One card flips after turns 4, 8, 12 and 16.</div>
   <div><h3>Winning</h3>First to 3 goals, or ahead after 20 turns each. If it is level, it goes to penalties.</div></div>
   <button class="gold" data-v="ok">Got it</button></div>`;
@@ -30,7 +31,7 @@ async function startScreen() {
   const badges = [{ shape: 'Classic', pattern: 'Stripes', icon: 'Wave', c1: '#E14A1F', c2: '#FFFFFF' }, { shape: 'Hexagon', pattern: 'Halves', icon: 'Bolt', c1: '#2350C8', c2: '#5DB7E8' }];
   for (;;) {
     setNight(prefs.night);
-    const old = loadSave(), m = old?.match, seg = (name, list) => `<div class="seg" role="group" aria-label="${name}">${list.map(([v, label, on]) => `<button data-v="${v}" class="${on ? 'on' : ''}" aria-pressed="${!!on}">${label}</button>`).join('')}</div>`;
+    const cup = loadCup(), old = loadSave(), m = old?.match, seg = (name, list) => `<div class="seg" role="group" aria-label="${name}">${list.map(([v, label, on]) => `<button data-v="${v}" class="${on ? 'on' : ''}" aria-pressed="${!!on}">${label}</button>`).join('')}</div>`;
     const looks = [0, 1].map((t) => old?.teams[t].kit || prefs.teams?.[t]?.kit || kits[t]), where = old && (m ? `${esc(old.teams[0].name)} ${m.score[0]} : ${m.score[1]} ${esc(old.teams[1].name)}, ${minute(old)}’` : old.stage === 'draft' ? `Draft, round ${old.draft.round + 1} of ${DRAFT.length}` : 'Pick your lineup');
     paintTeams(looks.map((kit) => ({ kit })));
     const sun = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M5 19l1.700-1.700M17.300 6.700L19 5"/></svg>', moon = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4A7 7 0 0 0 20 14.500Z"/></svg>';
@@ -40,7 +41,7 @@ async function startScreen() {
       <h1 style="left:240px;top:14px" aria-label="Touchline"><svg width="960" height="230" viewBox="0 0 960 230" aria-hidden="true">${logo(0, 13, '#E5391B', 0)}${logo(0, 0, '#fff', 22)}</svg></h1>
       <div style="left:450px;top:${old ? 262 : 300}px;width:540px;display:flex;flex-direction:column;gap:20px">
         ${old ? `<button class="play sun" data-v="resume">Continue<small>${where}</small></button>` : ''}
-        <button class="play" data-v="new">${old ? 'New game' : 'Play'}</button>
+        <div class="row" style="gap:16px"><button class="play" style="font-size:40px" data-v="new">${old ? 'New game' : 'Quick match'}</button><button class="play blue" style="font-size:${cup ? 30 : 34}px" data-v="cup">Continental Cup${cup ? `<small>${cup.cup.champion !== null ? 'Finished' : cup.stage === 'draft' ? 'Drafting' : cup.cup.ko ? ROUNDS[cup.cup.ko.round] : 'Matchday ' + cup.cup.day}</small>` : ''}</button></div>
         <div class="sheet col" style="padding:18px;gap:12px">${seg('Players', [['solo', '1 player', prefs.mode === 'solo'], ['duo', '2 players', prefs.mode === 'duo']])}${prefs.mode === 'solo' ? seg('Bot difficulty', ['Easy', 'Medium', 'Hard'].map((l) => ['level:' + l, l, prefs.level === l])) : ''}${seg('Kick off', [['day', sun + 'Day', !prefs.night], ['night', moon + 'Night', prefs.night]])}</div>
         <button class="ghost" data-v="help">How to play</button><div id="install"></div></div>`);
     showInstall();
@@ -52,6 +53,11 @@ async function startScreen() {
     store(SAVE + '-prefs', prefs);
     if (v === 'help') await askOver(RULES);
     if (v === 'resume') { G = old; G.night = prefs.night; return run(); }
+    if (v === 'cup') {
+      const how = await cupStart();
+      if (how === true) return run();
+      if (how) { prefs.mode = 'solo'; const teams = await makeTeams(badges, kits); if (teams) { newGame(teams); G.cup = newCup(how === 'now'); return run(); } }
+    }
     if (v === 'new') { const teams = await makeTeams(badges, kits); if (teams) { newGame(teams); return run(); } }
   }
 }
@@ -172,10 +178,10 @@ async function draft() {
     } else [0, 1].forEach((t) => give(t, picks[t], picks[t]?.price));
     D.round++; D.cards = null; save();
    
-    await askOver(`<div class="box"><h2>New signings</h2><div class="row" style="gap:60px;align-items:flex-start">${[0, 1].map((t) => `<div class="col" style="align-items:center"><div class="row">${crest(G.teams[t].badge, 40)}<strong>${esc(G.teams[t].name)}</strong></div>${card(got[t].p, { kit: G.teams[t].kit })}<span>${got[t].p.academy ? (got[t].p.wonder ? 'A wonderkid, for free!' : 'Free from the academy') : 'Paid ' + euro(got[t].price)}</span></div>`).join('')}</div><button class="gold" data-v="ok">${D.round < DRAFT.length ? 'Next round' : 'Pick your lineup'}</button></div>`);
+    await askOver(`<div class="box"><h2>New signings</h2><div class="row" style="gap:60px;align-items:flex-start">${[0, 1].map((t) => `<div class="col" style="align-items:center"><div class="row">${crest(G.teams[t].badge, 40)}<strong>${esc(G.teams[t].name)}</strong></div>${card(got[t].p, { kit: G.teams[t].kit })}<span>${got[t].p.academy ? (got[t].p.wonder ? 'A wonderkid, for free!' : 'Free from the academy') : 'Paid ' + euro(got[t].price)}</span></div>`).join('')}</div><button class="gold" data-v="ok">${D.round < DRAFT.length ? 'Next round' : G.cup ? 'Enter the cup' : 'Pick your lineup'}</button></div>`);
   }
   G.teams.forEach(bestFormation);
-  G.stage = 'lineup';
+  G.stage = G.cup ? 'hub' : 'lineup';
 }
 async function wildcard(t) {
   const T = G.teams[t];
@@ -271,6 +277,7 @@ function sync() {
     let odds = null;
     if (sel && !isBot() && m.actions > 0) {
       if (ui.mode === 'pass' && sel === o && mine && p !== sel) odds = passOdds(G, sel, p);
+      if (ui.mode === 'lob' && sel === o && mine && p !== sel && dist(p, sel) >= LOB_MIN) odds = lobOdds(G, sel, p);
       if (ui.mode !== 'sub' && p === o && !mine && canTackle(G, sel)) { odds = tackleOdds(G, sel, p); el.classList.add('foe'); }
     }
     if (odds !== null) el.insertAdjacentHTML('beforeend', `<span class="chip ${tone(odds)}">${pct(odds)}</span>`);
@@ -294,9 +301,10 @@ function panel(p, o) {
     const list = (p.role === 'GK' ? [['Keeping', 'keep'], ['Passing', 'pass'], ['Pace', 'pace']] : [['Pace', 'pace'], ['Passing', 'pass'], ['Shooting', 'shoot'], ['Defending', 'def']]).map(([l, k]) => { const v = stat(G, p, k); return `<span class="stat"><b style="font-size:28px;color:${v > p[k] ? '#1E9E4A' : v < p[k] ? 'var(--hot)' : 'inherit'}">${v}</b>${l}</span>`; }).join('');
     const has = p === o, act = (mode, label, hint, ok) => `<button class="act ${ui.mode === mode ? 'on' : ''}" data-a="${mode}" aria-pressed="${ui.mode === mode}" ${ok && n > 0 ? '' : 'disabled'}>${label}<small>${hint}</small></button>`, out = isOut(G, p);
     body = `<div><div class="row" style="justify-content:space-between"><h2 style="font-size:${p.name.length > 9 ? 32 : 42}px">${esc(p.name)}</h2><b class="big" style="font-size:42px;color:var(--hot)">${p.r}</b></div><span class="mut">${POS[p.role]}${p.role !== p.pos ? ', out of position' : ''}</span></div><div class="row" style="justify-content:space-between;gap:4px">${list}</div>
-      <div class="col" style="gap:8px">${out ? '<p>He is out for this turn.</p>' : ''}${act('move', 'Move', p.moved ? 'Moved' : `${speed(G, p)} squares`, !p.moved && !out)}${has ? act('pass', 'Pass', '', !out) + act('shoot', 'Shoot', `${goalDist(p, me())} squares out`, !out && p.role !== 'GK') : act('tackle', 'Tackle', p.tackled ? 'Tried' : '', canTackle(G, p))}${act('sub', 'Sub', `${m.subs[me()]} left`, m.subs[me()] > 0 && bench(G, me()).length && p.role !== 'GK')}</div>`;
-    if (ui.mode === 'shoot') body += `<div class="col" style="gap:8px"><div class="row" style="justify-content:space-between"><span><strong>Shot on goal</strong><br><span class="mut">With a good shot</span></span><b class="big" style="font-size:46px;color:var(--hot)">${pct(shotOdds(G, p, me()))}</b></div><button class="gold" data-a="fire">Take the shot</button></div>`;
+      <div class="col" style="gap:8px">${out ? '<p>He is out for this turn.</p>' : ''}${act('move', 'Move', p.moved ? 'Moved' : `${speed(G, p)} squares`, !p.moved && !out)}${has ? act('pass', 'Pass', 'Along the ground', !out) + act('lob', 'Long ball', 'Over the top', !out) + act('shoot', isFree(G, p) ? 'Free kick' : 'Shoot', `${goalDist(p, me())} squares out`, !out && p.role !== 'GK') : act('tackle', 'Tackle', p.tackled ? 'Tried' : '', canTackle(G, p))}${act('sub', 'Sub', `${m.subs[me()]} left`, m.subs[me()] > 0 && bench(G, me()).length && p.role !== 'GK')}</div>`;
+    if (ui.mode === 'shoot') body += `<div class="col" style="gap:8px"><div class="row" style="justify-content:space-between"><span><strong>${isFree(G, p) ? 'Over the wall' : 'Shot on goal'}</strong><br><span class="mut">With a good shot</span></span><b class="big" style="font-size:46px;color:var(--hot)">${pct(shotOdds(G, p, me()))}</b></div><button class="gold" data-a="fire">Take the shot</button></div>`;
     if (ui.mode === 'pass') body += '<p class="mut">Choose a teammate.</p>';
+    if (ui.mode === 'lob') body += `<p class="mut">Choose a teammate at least ${LOB_MIN} squares away. Opponents next to him make it harder.</p>`;
     if (ui.mode === 'sub') body += `<p class="mut">Choose who comes on from your dugout.</p>`;
   }
   return `<div class="row" style="justify-content:space-between"><span class="row" style="gap:5px" role="img" aria-label="${n} actions left">${pips}</span><span style="white-space:nowrap">Turn ${m.turn} of ${TURNS}</span></div>${body}<p class="log" aria-live="polite" style="margin-top:auto">${esc(note)}</p>${evHtml}${isBot() ? '' : '<button class="ghost" data-a="end">End turn</button>'}`;
@@ -308,6 +316,8 @@ function select(p) {
   ui.sel = p.id;
   ui.mode = p === o ? (p.moved ? null : 'move') : canTackle(G, p) ? 'tackle' : 'move';
 }
+// The ball leaves the ground on a long ball
+function lift() { if (!calm.matches) document.getElementById('ball').animate([{ transform: 'none' }, { transform: 'translateY(-70px) scale(2.1)' }, { transform: 'none' }], { duration: 620, easing: 'ease-in-out' }); }
 function humanTurn() {
   const m = G.match, t = me(), s = session;
   const first = byId(G, m.owner);
@@ -320,6 +330,7 @@ function humanTurn() {
       const o = byId(G, m.owner);
       if (m.actions > 0) { if (teamOf(G, o) === t) select(o); else if (ui.sel && byId(G, ui.sel).on) { const p = byId(G, ui.sel); if (canTackle(G, p)) select(p); else ui.mode = 'move'; } }
       sync(); save();
+      if (r?.foul) { await wait(900); return leave({ foul: r }); }
       if (m.actions <= 0) { await wait(700); leave(); }
     };
     document.onkeydown = (e) => { if (e.key === 'Escape' && !stage.querySelector('.over')) { ui = { sel: null, mode: null }; sync(); } };
@@ -345,7 +356,8 @@ function humanTurn() {
       if (pid) {
         const p = byId(G, pid);
         if (teamOf(G, p) === t) {
-          if (ui.mode === 'pass' && sel === o && p !== sel) { return after(doPass(G, sel, p)); }
+          if (ui.mode === 'pass' && sel === o && p !== sel) return after(doPass(G, sel, p));
+          if (ui.mode === 'lob' && sel === o && p !== sel && dist(p, sel) >= LOB_MIN) { lift(); return after(doPass(G, sel, p, true)); }
           select(p); return sync();
         }
         if (p === o && sel && canTackle(G, sel)) { return after(doTackle(G, sel)); }
@@ -377,8 +389,9 @@ async function botTurn() {
     ui.sel = a.p.id; sync(); await wait(380);
     if (a.t === 'shoot') return a.p;
     if (a.t === 'move') { doMove(G, a.p, a.x, a.y); note = `${a.p.name} moves`; }
+    if (a.t === 'lob') { lift(); note = doPass(G, a.p, a.q, true).text; }
     if (a.t === 'pass') { note = doPass(G, a.p, a.q).text; }
-    if (a.t === 'tackle') { note = doTackle(G, a.p).text; }
+    if (a.t === 'tackle') { const r = doTackle(G, a.p); note = r.text; if (r.foul) { sync(); await wait(1100); return { foul: r }; } }
     if (a.t === 'sub') { doSub(G, a.p, a.on); note = `${a.on.name} comes on for ${a.p.name}`; ui.sel = a.on.id; matchScreen(); }
     sync(); await wait(820);
   }
@@ -387,19 +400,20 @@ async function botTurn() {
 
 /* ---------- shots ---------- */
 async function playShot(p, t, { pen = false, title } = {}) {
-  const T = G.teams[t], K = G.teams[1 - t], keeper = keeperOf(G, 1 - t), d = pen ? 2 : goalDist(p, t);
+  const T = G.teams[t], K = G.teams[1 - t], keeper = keeperOf(G, 1 - t), d = pen ? 2 : goalDist(p, t), wall = !pen && isFree(G, p);
+  if (wall) title = 'Free kick';
   stage.onclick = null; document.onkeydown = null;
   const base = { shooter: p, keeper, d, shoot: stat(G, p, 'shoot'), keep: stat(G, keeper, 'keep'), title };
-  if (T.bot) return { result: await saveShot({ ...base, kit: K.kit, rivalKit: T.kit, level: G.level }) };
+  if (T.bot) return { result: await saveShot({ ...base, kit: K.kit, rivalKit: T.kit, level: G.level, wall }) };
   let read = null;
   if (G.duo) {
     await handOver(K, `${esc(p.name)} is about to shoot. Choose where ${esc(keeper.name)} goes, and don’t let on.`);
     read = +(await askOver(`<div class="box"><h2>Which way?</h2><p>From the shooter’s view.</p><div class="row"><button class="gold" data-v="-1">Left</button><button class="gold" data-v="0">Stay in the middle</button><button class="gold" data-v="1">Right</button></div></div>`));
     await handOver(T, `${esc(p.name)} is through. Take the shot.`);
   }
-  const foe = pen ? null : onPitch(G, 1 - t).filter((q) => q.role !== 'GK').sort((a, b) => dist(a, p) - dist(b, p))[0];
+  const foe = pen || wall ? null : onPitch(G, 1 - t).filter((q) => q.role !== 'GK').sort((a, b) => dist(a, p) - dist(b, p))[0];
   const rival = foe && dist(foe, p) <= 4 ? Object.assign(Object.create(foe), { away: dist(foe, p) }) : null;
-  return { result: await takeShot({ ...base, rival, kit: T.kit, rivalKit: K.kit, read }), blocker: foe };
+  return { result: await takeShot({ ...base, rival, kit: T.kit, rivalKit: K.kit, read, wall, still: pen || wall }), blocker: foe };
 }
 async function matchShot(p) {
   const m = G.match, t = me();
@@ -409,10 +423,24 @@ async function matchShot(p) {
     await askOver(`<div class="box"><svg width="300" height="190" viewBox="0 0 300 190" aria-hidden="true">${ART.events.var}</svg><h2>VAR check</h2><p>The goal is under review. ${esc(p.name)} has to score it again.</p><button class="gold" data-v="ok">Take it again</button></div>`);
     ({ result, blocker } = await playShot(p, t));
   }
-  const kick = finishShot(G, p, result, blocker);
-  note = { goal: `${p.name} scores!`, saved: `${keeperOf(G, 1 - t).name} saves it`, wide: `${p.name} misses the target`, post: `${p.name} hits the post`, block: `${p.name} is blocked` }[result];
+  const kick = finishShot(G, p, result, blocker), corner = !kick && m.actions > 0;
+  note = { goal: `${p.name} scores!`, saved: `${keeperOf(G, 1 - t).name} saves it`, corner: corner ? 'Corner. Swing it in with a long ball' : `${keeperOf(G, 1 - t).name} tips it away`, wide: `${p.name} misses the target`, post: `${p.name} hits the post`, block: `${p.name} is blocked` }[result];
   ui = { sel: null, mode: null }; save(); matchScreen();
+  if (corner) { note = 'Corner. Swing it in with a long ball'; sync(); await toast('Corner', `${G.teams[t].name} have 3 actions`, 1500); }
   if (kick) await toast(`${m.score[0]}  :  ${m.score[1]}`, `${p.name} scores for ${G.teams[t].name}, ${m.scorers[m.scorers.length - 1].min}’`, 1800);
+}
+
+// A penalty in the middle of a match. Returns true if it goes in
+async function penalty(t) {
+  const m = G.match, p = penaltyTaker(G, t), T = G.teams[t];
+  ui = { sel: null, mode: null }; sync();
+  await toast('Penalty!', `${p.name} steps up for ${T.name}`, 1700);
+  const { result } = await playShot(p, t, { pen: true, title: T.bot ? 'Save the penalty' : 'Penalty' }), scored = result === 'goal';
+  finishShot(G, p, scored ? 'goal' : 'saved');
+  note = scored ? `${p.name} scores the penalty` : `${p.name} misses the penalty`;
+  matchScreen(); save();
+  if (scored) await toast(`${m.score[0]}  :  ${m.score[1]}`, `${p.name} scores for ${T.name}, ${m.scorers[m.scorers.length - 1].min}’`, 1800);
+  return scored;
 }
 
 /* ---------- event cards on screen ---------- */
@@ -434,7 +462,13 @@ async function showEvent() {
     }
     const was = p.name; await say(`${was === p.name ? e.text + ' ' : ''}${injury(G, p, on)}`, ok);
   } else await say(e.text, ok);
-  el.remove(); save();
+  el.remove();
+  if (e.pen !== undefined && (await penalty(e.pen)) && G.match.side === e.pen) {
+    // Nobody has played this turn yet, so the side that conceded kicks off and goes first
+    G.match.first = G.match.side = 1 - e.pen; beginTurn(G);
+  }
+  if (e.pen !== undefined && !G.match.actions) beginTurn(G);
+  save();
 }
 
 /* ---------- playing the match ---------- */
@@ -448,7 +482,13 @@ async function match() {
     if (G.duo) await toast(G.teams[me()].name, 'Your turn', 900);
     const shooter = m.actions > 0 ? (isBot() ? await botTurn() : await humanTurn()) : null;
     stage.onclick = null; document.onkeydown = null;
-    if (shooter) await matchShot(shooter);
+    if (shooter?.foul) {
+      const { foul, foe } = shooter.foul, t = teamOf(G, byId(G, foe));
+      if (foul === 'pen') {
+        // If it goes in, the team that gave it away kicks off with what is left of its turn
+        if ((await penalty(t)) && Math.max(...m.score) < GOALS) { m.actions = m.total = 3; onPitch(G, me()).forEach((p) => { p.moved = p.tackled = false; }); continue; }
+      } else { matchScreen(); await toast('Free kick', `${byId(G, foe).name}, ${goalDist(byId(G, foe), t)} squares out`, 1500); }
+    } else if (shooter) { await matchShot(shooter); if (m.actions > 0) continue; }
     const next = endTurn(G);
     ui = { sel: null, mode: null };
     if (next === 'end') break;
@@ -459,7 +499,8 @@ async function match() {
   const mins = Math.max(...m.score) >= GOALS ? minute(G) : 90;
   document.getElementById('clock').textContent = mins + '’';
   await toast('Full time', `${mins}’     ${m.score[0]} : ${m.score[1]}`, 2000);
-  G.stage = m.score[0] === m.score[1] ? 'pens' : 'result';
+  // League games in the cup can end level
+  G.stage = m.score[0] === m.score[1] && !(G.cup && !G.cup.ko) ? 'pens' : 'result';
 }
 async function shootout() {
   const P = (G.pens ||= { kicks: [[], []], next: 0 });
@@ -497,7 +538,8 @@ async function result() {
 async function run() {
   session++;
   const s = session; setNight(G.night); paintTeams(G.teams);
-  const steps = { draft, lineup, match, pens: shootout };
+  const steps = { draft, hub: cupHub, lineup, match, pens: shootout };
+  if (G.cup) steps.result = cupResult;
   while (s === session && steps[G.stage]) { await steps[G.stage](); save(); }
   if (s === session) await result();
 }
