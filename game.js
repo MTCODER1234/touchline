@@ -16,7 +16,7 @@ const RULES = `<div class="box" style="max-width:1120px"><h2>How to play</h2><di
   <div><h3>Tackling</h3>Stand next to the player with the ball. You both roll 1 to 100 and add your stat, and the higher total wins. A bad miss is a foul.</div>
   <div><h3>Shooting</h3>Hold the ball and shuffle it to shift the keeper, then flick it the other way. Quick flicks are harder to save, and curved ones bend.</div>
   <div><h3>In goal</h3>When the bot shoots, move your gloves to the ball. He may lean the wrong way on purpose.</div>
-  <div><h3>Set pieces</h3>A foul is a free kick, or a penalty in the box. A shot tipped behind is a corner, with 3 extra actions.</div>
+  <div><h3>Set pieces</h3>Fouled within 6 squares of goal, you can shoot straight away over a wall. Fouled in the box, it is a penalty. A shot tipped behind is a corner, with 3 extra actions.</div>
   <div><h3>Event cards</h3>One card flips after turns 4, 8, 12 and 16.</div>
   <div><h3>Winning</h3>First to 3 goals, or ahead after 20 turns each. If it is level, it goes to penalties. Champions League games last 16 turns each with no goal limit, and a level tie goes to extra time first.</div></div>
   <button class="gold" data-v="ok">Got it</button></div>`;
@@ -35,10 +35,10 @@ async function startScreen() {
     const looks = [0, 1].map((t) => old?.teams[t].kit || prefs.teams?.[t]?.kit || kits[t]), where = old && (m ? `${esc(old.teams[0].name)} ${m.score[0]} : ${m.score[1]} ${esc(old.teams[1].name)}, ${minute(old)}’` : old.stage === 'draft' ? `Draft, round ${old.draft.round + 1} of ${DRAFT.length}` : 'Pick your lineup');
     paintTeams(looks.map((kit) => ({ kit })));
     const sun = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M5 19l1.700-1.700M17.300 6.700L19 5"/></svg>', moon = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4A7 7 0 0 0 20 14.500Z"/></svg>';
-    const logo = (dx, dy, fill, w) => `<text x="${480 + dx}" y="${178 + dy}" text-anchor="middle" font-family="Saira Extra Condensed, Arial Narrow, sans-serif" font-weight="800" font-size="210" fill="${fill}" stroke="${w ? '#0B1A3A' : fill}" stroke-width="${w || 22}" stroke-linejoin="round" paint-order="stroke">Touchline</text>`;
+    const logo = (dx, dy, fill, w) => `<text x="${480 + dx}" y="${178 + dy}" text-anchor="middle" font-family="Saira Extra Condensed, Arial Narrow, sans-serif" font-weight="800" font-size="210" fill="${fill}" stroke="${w ? '#0B1A3A' : fill}" stroke-width="${w || 22}" stroke-linejoin="round" paint-order="stroke">Top Bins</text>`;
     const asked = ask(`<div class="fp" style="cursor:default"><div class="world">${ART.stands}${ART.field}</div></div>
       <div class="hero" style="left:-16px;top:396px" aria-hidden="true">${fig(478, 10, looks[0])}</div><div class="hero two" style="left:978px;top:396px" aria-hidden="true">${fig(478, 9, looks[1])}</div>
-      <h1 class="logo" style="left:240px;top:14px" aria-label="Touchline"><svg width="960" height="230" viewBox="0 0 960 230" aria-hidden="true">${logo(0, 13, '#E5391B', 0)}${logo(0, 0, '#fff', 22)}</svg></h1>
+      <h1 class="logo" style="left:240px;top:14px" aria-label="Top Bins"><svg width="960" height="230" viewBox="0 0 960 230" aria-hidden="true">${logo(0, 13, '#E5391B', 0)}${logo(0, 0, '#fff', 22)}</svg></h1>
       <div class="menu" data-scroll="menu" style="left:450px;top:${old ? 262 : 300}px;width:540px;display:flex;flex-direction:column;gap:20px">
         ${old ? `<button class="play sun" data-v="resume">Continue<small>${where}</small></button>` : ''}
         <div class="row" style="gap:16px"><button class="play" style="font-size:40px" data-v="new">${old ? 'New game' : 'Quick match'}</button><button class="play blue" style="font-size:${cup ? 30 : 34}px" data-v="cup">Champions League${cup ? `<small>${cup.cup.champion !== null ? 'Finished' : cup.stage === 'draft' ? 'Drafting' : cup.cup.ko ? ROUNDS[cup.cup.ko.round] : 'Matchday ' + cup.cup.day}</small>` : ''}</button></div>
@@ -447,6 +447,21 @@ async function penalty(t) {
   return scored;
 }
 
+// Fouled within six squares of goal: shoot over the wall there and then, or keep the ball and play on. Returns true if it goes in
+async function freeKickShot(p, t) {
+  const m = G.match, T = G.teams[t], d = goalDist(p, t);
+  ui = { sel: null, mode: null }; matchScreen();
+  await toast('Free kick', `${p.name}, ${d} squares out`, 1500);
+  if (d > 6) return false;
+  const shoots = T.bot ? d <= 5 || Math.random() < 0.5 : (await askOver(`<div class="box"><h2>Free kick for ${esc(T.name)}</h2><p>${esc(p.name)} is ${d} squares out and the wall is lining up.</p><div class="row"><button class="gold" data-v="shoot">Shoot, ${pct(shotOdds(G, p, t))}</button><button class="ghost" data-v="play">Play it short</button></div></div>`)) === 'shoot';
+  if (!shoots) return false;
+  const { result } = await playShot(p, t), scored = finishShot(G, p, result);
+  note = { goal: `${p.name} scores the free kick!`, wide: `${p.name} puts the free kick wide`, post: `${p.name} hits the post from the free kick`, block: 'The wall blocks the free kick' }[result] || 'The free kick is saved';
+  ui = { sel: null, mode: null }; matchScreen(); save();
+  if (scored) await toast(`${m.score[0]}  :  ${m.score[1]}`, `${p.name} scores for ${T.name}, ${m.scorers[m.scorers.length - 1].min}’`, 1800);
+  return scored;
+}
+
 /* ---------- event cards on screen ---------- */
 async function showEvent() {
   const e = drawEvent(G), [title, text, who, colour] = EVENTS[e.kind];
@@ -492,7 +507,7 @@ async function match() {
       if (foul === 'pen') {
         // If it goes in, the team that gave it away kicks off with what is left of its turn
         if ((await penalty(t)) && !wonEarly(m)) { m.actions = m.total = 3; onPitch(G, me()).forEach((p) => { p.runs = 0; p.moved = p.tackled = false; }); continue; }
-      } else { matchScreen(); await toast('Free kick', `${byId(G, foe).name}, ${goalDist(byId(G, foe), t)} squares out`, 1500); }
+      } else if (await freeKickShot(byId(G, foe), t) && !wonEarly(m)) { m.actions = m.total = 3; onPitch(G, me()).forEach((p) => { p.runs = 0; p.moved = p.tackled = false; }); continue; }
     } else if (shooter) { await matchShot(shooter); if (m.actions > 0) continue; }
     const next = endTurn(G);
     ui = { sel: null, mode: null };

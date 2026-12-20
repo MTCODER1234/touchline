@@ -234,3 +234,4 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 /* Shots: the stadium stands still and everything that moves has its own layer, which keeps it smooth */
 .back, #keeper, #rival, #feet, #shade, #kickball, #man, #shotball, #hands, #inball, #far, #net { will-change:transform; }
 #fp .back g, .cupback g { animation:none !important; }
+.run .step { animation:step .22s ease-in-out infinite alternate; } .run .step.two { animation-delay:-.22s; } @keyframes step { to { transform:translateY(-4px); } }
