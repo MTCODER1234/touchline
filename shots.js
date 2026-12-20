@@ -25,36 +25,52 @@ function resolveShot({ path, drawTime, lean, pan, d, shoot, keep, read = null })
 
 // The net stretches around the ball, swings back and settles with the ball sitting inside it
 const dropTo = (t) => Math.min(1, t / 0.6) ** 2;
-function netPath({ x: cx, y: cy }, t) {
-  const push = calm.matches ? 0.25 : Math.min(1, t / 0.09) * (0.28 + 0.72 * Math.exp(-t * 2.6) * Math.cos(t * 9)), by = cy + (452 - cy) * dropTo(t);
-  const at = (x, y) => { const dx = x - cx, dy = y - by, f = push * Math.exp(-(dx * dx + dy * dy) / 9000); return `${(x + dx * f * 1.3).toFixed(1)} ${Math.max(254, y + dy * f * 1.3 - f * 16).toFixed(1)}`; };
-  let d = '';
-  for (let x = 386; x <= 1056; x += 22) { d += 'M' + at(x, 256); for (let y = 274; y <= 474; y += 20) d += 'L' + at(x, y); }
-  for (let y = 274; y <= 474; y += 20) { d += 'M' + at(386, y); for (let x = 408; x <= 1056; x += 22) d += 'L' + at(x, y); }
-  return d;
+const NET = (id, style = '') => `<canvas class="abs" id="${id}" width="1420" height="500" style="left:365px;top:236px;width:710px;height:250px;pointer-events:none;${style}" aria-hidden="true"></canvas>`;
+function drawNet(canvas, { x: cx, y: cy }, t) {
+  const c = canvas.getContext('2d'), push = calm.matches ? 0.25 : Math.min(1, t / 0.09) * (0.28 + 0.72 * Math.exp(-t * 2.6) * Math.cos(t * 9)), by = cy + (452 - cy) * dropTo(t);
+  const to = (x, y, first) => {
+    const dx = x - cx, dy = y - by, f = push * Math.exp(-(dx * dx + dy * dy) / 9000), px = x + dx * f * 1.3, py = Math.max(254, y + dy * f * 1.3 - f * 16);
+    if (first) c.moveTo(px, py); else c.lineTo(px, py);
+  };
+  c.setTransform(2, 0, 0, 2, -730, -472); c.clearRect(365, 236, 710, 250);
+  c.strokeStyle = '#fff'; c.lineWidth = 2.6; c.beginPath();
+  for (let x = 386; x <= 1056; x += 22) for (let y = 254; y <= 474; y += 20) to(x, y, y === 254);
+  for (let y = 274; y <= 474; y += 20) for (let x = 386; x <= 1056; x += 22) to(x, y, x === 386);
+  c.stroke();
+  // The goal frame flashes gold
+  c.globalAlpha = calm.matches ? 1 : 0.5 + 0.5 * Math.cos(t * 14) * Math.exp(-t * 0.8);
+  c.strokeStyle = '#FFD23F'; c.lineWidth = 16; c.lineJoin = 'round'; c.beginPath(); c.moveTo(375, 483); c.lineTo(375, 250); c.lineTo(1065, 250); c.lineTo(1065, 483); c.stroke();
+  c.globalAlpha = 1;
 }
-const NET = (id, style) => `<svg class="abs" id="${id}" width="1440" height="900" style="left:0;top:0;transform-origin:720px 480px;overflow:visible;pointer-events:none;${style}" aria-hidden="true"><path id="mesh" fill="none" stroke="#fff" stroke-width="2.6"/><path id="frame" d="M375 483V250H1065V483" fill="none" stroke="#FFD23F" stroke-width="16" stroke-linejoin="round"/></svg>`;
+// The stadium is a heavy drawing, so it gets a layer of its own that never has to be drawn twice
+const BACK = (field) => `<div class="abs back" style="inset:0">${ART.stands}${field}</div>`;
 // When you concede, the camera cuts to the front of the goal so you see the ball hit the net behind you
-function concede(fp, keeper, kit, target) {
-  const s = session, spot = { x: 720 - (target.x - 720) * 0.58, y: 285 + (target.y - 220) * 0.32 }, cut = document.createElement('div'), start = performance.now(), dive = spot.x > 720 ? 1 : -1;
-  cut.className = 'abs'; cut.style.cssText = 'inset:0;overflow:hidden';
-  cut.innerHTML = `<div class="abs" id="far" style="inset:0;transform-origin:720px 480px">${ART.stands}${ART.field}${NET('net', '')}<div class="abs" style="left:622px;top:292px;transform:translate(${dive * 60}px,10px) rotate(${dive * 35}deg);transform-origin:50% 90%">${fig(196, keeper.num, kit, true)}</div><div class="abs" id="inball" style="left:666px;top:426px">${ballSvg(108)}</div></div>`;
+// It is built before the shot and kept invisible, so there is no hitch when the ball goes in
+function concede(fp, keeper, kit) {
+  const s = session, cut = document.createElement('div'), $ = (id) => cut.querySelector('#' + id);
+  cut.className = 'abs'; cut.style.cssText = 'inset:0;overflow:hidden;opacity:.002;pointer-events:none';
+  cut.innerHTML = `<div class="abs" id="far" style="inset:0;transform-origin:720px 480px;transform:scale(1.15)">${BACK(ART.field)}${NET('net')}<div class="abs" id="beaten" style="left:622px;top:292px;transform-origin:50% 90%">${fig(196, keeper.num, kit, true)}</div><div class="abs" id="inball" style="left:666px;top:426px">${ballSvg(108)}</div></div>`;
   fp.insertBefore(cut, fp.querySelector('.tag'));
-  (function tick(now) {
-    if (s !== session || !cut.isConnected) return;
-    const t = Math.max(0, (now - start) / 1000 - 0.18), fly = Math.min(1, Math.max(0, now - start) / 180), y = spot.y + (452 - spot.y) * dropTo(t);
-    document.getElementById('inball').style.transform = `translate(${spot.x - 720}px,${y - 480}px) scale(${0.95 - 0.45 * fly}) rotate(${Math.min(t, 0.8) * 300}deg)`;
-    document.getElementById('mesh').setAttribute('d', netPath(spot, t));
-    document.getElementById('far').style.transform = `scale(${1.15 + (calm.matches ? 0 : 0.25 * Math.min(1, t / 1.5))})`;
-    requestAnimationFrame(tick);
-  })(start);
+  return (target) => {
+    const spot = { x: 720 - (target.x - 720) * 0.58, y: 285 + (target.y - 220) * 0.32 }, start = performance.now(), dive = spot.x > 720 ? 1 : -1;
+    $('beaten').style.transform = `translate(${dive * 60}px,10px) rotate(${dive * 35}deg)`;
+    cut.style.opacity = 1; document.getElementById('cam').style.opacity = 0;
+    (function tick(now) {
+      if (s !== session || !cut.isConnected) return;
+      const t = Math.max(0, (now - start) / 1000 - 0.18), fly = Math.min(1, Math.max(0, now - start) / 180), y = spot.y + (452 - spot.y) * dropTo(t);
+      $('inball').style.transform = `translate(${spot.x - 720}px,${y - 480}px) scale(${0.95 - 0.45 * fly}) rotate(${Math.min(t, 0.8) * 300}deg)`;
+      drawNet($('net'), spot, t);
+      $('far').style.transform = `scale(${1.15 + (calm.matches ? 0 : 0.25 * Math.min(1, t / 1.5))})`;
+      requestAnimationFrame(tick);
+    })(start);
+  };
 }
 function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read = null, still = false, wall = false, title = 'One on one' }) {
   const S = VIEW[Math.min(d, 7)], s = session, boot = ART.boot.replaceAll('#E14A1F', kit.c1);
   // The wall stands between the ball and one side of the goal, so you have to bend it or go over
   const wallX = wall ? 720 + (Math.random() < 0.5 ? -1 : 1) * 70 : 0, W = wall ? { l: wallX - 170, r: wallX + 170, t: 452, b: 622 } : null;
   const how = still ? (wall ? 'Flick the ball around the wall or over it' : 'Hold the ball and sway to shift the keeper, then flick') : 'Hold the ball, shuffle it one way, then flick it at goal';
-  stage.innerHTML = `<div class="fp" id="fp"><div class="world" id="world">${ART.stands}${ART.field}${NET('net', 'display:none')}<div class="abs" id="keeper" style="left:622px;top:292px">${fig(196, keeper.num, rivalKit, true)}</div></div>
+  stage.innerHTML = `<div class="fp" id="fp"><div class="world" id="world">${BACK(ART.field)}${NET('net', 'visibility:hidden')}<div class="abs" id="keeper" style="left:622px;top:292px">${fig(196, keeper.num, rivalKit, true)}</div></div>
     ${wall ? `<div class="abs" style="left:${W.l - 6}px;top:${W.t - 8}px;display:flex">${[4, 6, 3, 5].map((n) => `<span style="width:88px;display:flex;justify-content:center">${fig(182, n, rivalKit)}</span>`).join('')}</div>` : ''}
     <div id="rival" style="left:100px;top:420px;transform-origin:50% 90%" class="abs run">${rival ? fig(250, rival.num, rivalKit) : ''}</div>
     <svg class="abs" width="1440" height="900" style="left:0;top:0;pointer-events:none" aria-hidden="true"><path id="trace" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/></svg>
@@ -136,10 +152,6 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
     if (['post', 'wall', 'corner', 'saved'].includes(result) && !calm.matches) fp.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(9px,-5px)' }, { transform: 'translate(-7px,4px)' }, { transform: 'translate(0,0)' }], { duration: 260 });
     setTimeout(() => { if (s === session) out(result); }, result === 'goal' ? 2900 : 1900);
   }
-  function bulge(t) {
-    $('mesh').setAttribute('d', netPath(fly.spot, t));
-    $('frame').style.opacity = calm.matches ? 1 : 0.5 + 0.5 * Math.cos(t * 14) * Math.exp(-t * 0.8);
-  }
   function tick(now) {
     if (s !== session || !fp.isConnected) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -165,7 +177,7 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
       const after = clamp((fly.t - fly.time) / 0.4, 0, 1), end = fly.result === 'wall' ? 0.35 : 1;
       zoom = calm.matches ? 1 : 1 + 0.14 * ease * end;
       const inNet = fly.result === 'goal' && k === 1 ? fly.t - fly.time : 0;
-      if (inNet) { y += (480 - 28 * S - y) * dropTo(inNet); zoom += calm.matches ? 0 : 0.3 * Math.min(1, inNet / 0.5); $('net').style.display = ''; bulge(inNet); }
+      if (inNet) { y += (480 - 28 * S - y) * dropTo(inNet); zoom += calm.matches ? 0 : 0.3 * Math.min(1, inNet / 0.5); $('net').style.visibility = ''; drawNet($('net'), fly.spot, inNet); }
       if (fly.result === 'post' || fly.result === 'corner') { x += (x > 720 ? 1 : -1) * 190 * after; y += (fly.result === 'corner' ? -60 : 120) * after; }
       if (fly.result === 'wall') { x += (x > 720 ? 1 : -1) * 120 * after; y += 150 * after * after; }
       const at = (v, o) => o + (v - o) * zoom;
@@ -200,7 +212,7 @@ function smoothPath(path) {
 }
 function confetti(box, colours) {
   if (calm.matches) return;
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 45; i++) {
     const c = document.createElement('i');
     c.style.cssText = `position:absolute;left:${Math.random() * 1440}px;top:-20px;width:12px;height:20px;background:${colours[i % colours.length]};pointer-events:none`;
     box.append(c);
@@ -220,7 +232,7 @@ ART.frame = ART.frame.replaceAll('M106 900V110H1334V900', 'M106 1020V110H1334V10
 const groundAt = (z) => 330 + 620 / z;
 function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall = false, title = 'You’re in goal' }) {
   const s = session, z = clamp(d, 1.5, 8), ground = groundAt(z), size = clamp(600 / z, 96, 380), k = Math.min(d, 7), o = edge(kit);
-  stage.innerHTML = `<div class="fp" id="fp" tabindex="0" aria-label="You are in goal. Move your gloves with the mouse, a finger or the arrow keys" style="cursor:none"><div class="abs" id="cam" style="inset:0;transform-origin:720px 900px;will-change:transform"><div class="abs" style="inset:0;transform:translateY(-12px)">${ART.stands}${ART.kfield}</div>
+  stage.innerHTML = `<div class="fp" id="fp" tabindex="0" aria-label="You are in goal. Move your gloves with the mouse, a finger or the arrow keys" style="cursor:none"><div class="abs" id="cam" style="inset:0;transform-origin:720px 900px;will-change:transform"><div class="abs" style="inset:0;transform:translateY(-12px)">${BACK(ART.kfield)}</div>
       <div class="abs run" id="man" style="left:${720 - size / 2}px;top:${ground - size * 0.93}px;transform-origin:50% 93%">${fig(size, shooter.num, rivalKit)}</div>
       ${wall ? `<div class="abs" style="left:430px;top:${ground - 40}px;display:flex">${[4, 6, 3].map((n) => `<span style="width:96px;display:flex;justify-content:center">${fig(200, n, kit)}</span>`).join('')}</div>` : ''}
       <div class="abs" id="shade" style="left:666px;top:0;width:108px;height:30px;border-radius:50%;background:#04101F;opacity:.4"></div>
@@ -238,6 +250,7 @@ function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall 
   const target = wide ? { x: side < 0 ? 30 : 1410, y: 220 + Math.random() * 300 } : { x: clamp(720 + side * (90 + Math.pow(Math.random(), 0.7) * 400) + spread, 200, 1240), y: 220 + Math.random() * 480 };
   const tell = fake ? -side : side, bend = (Math.random() - 0.5) * 110, top = 900 + keep * 6, R = 98 + keep * 0.28, depth = 2.9 + k * 0.3 - keep * 0.01; // better keepers read the flight sooner
   let t = 0, want = { x: 720, y: 640 }, pos = { x: 720, y: 640 }, over = 0, result = null, off = null, last = performance.now(), out = null;
+  const beaten = wide ? null : concede(fp, keeper, kit);
   fp.onpointermove = fp.onpointerdown = (e) => { const b = fp.getBoundingClientRect(); want = { x: clamp(((e.clientX - b.left) / b.width) * 1440, 150, 1290), y: clamp(((e.clientY - b.top) / b.height) * 900, 170, 780) }; };
   fp.onkeydown = (e) => { const v = { ArrowLeft: [-170, 0], ArrowRight: [170, 0], ArrowUp: [0, -130], ArrowDown: [0, 130] }[e.key]; if (v) { e.preventDefault(); want = { x: clamp(want.x + v[0], 150, 1290), y: clamp(want.y + v[1], 170, 780) }; } };
   const place = (id, x, y, sc, extra = '') => { $(id).style.transform = `translate(${x - 720}px,${y}px) scale(${sc})${extra}`; };
@@ -283,7 +296,7 @@ function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall 
       if (result === 'saved') { $('gloves').classList.add('pop'); fp.classList.add('cheer'); }
       $('msg').innerHTML = { saved: head(off ? 'Tipped away!' : 'What a save!', fake ? 'You didn’t fall for the fake' : off ? 'Just got a hand to it' : 'Safe hands', true), goal: head('Goal', fake ? `${esc(shooter.name)} sold you the fake` : gap < R * 1.6 ? 'So close' : 'Right in the corner', true), wide: head('Wide!', 'Let off', true) }[result];
       if (result === 'goal' && !calm.matches) { const red = document.createElement('div'); red.className = 'abs'; red.style.cssText = 'inset:0;background:#E5391B;pointer-events:none'; fp.append(red); red.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 700, fill: 'forwards' }); $('cam').lastElementChild.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.025)' }, { transform: 'scale(.99)' }, { transform: 'scale(1)' }], { duration: 420 }); }
-      if (result === 'goal') setTimeout(() => { if (s === session) concede(fp, keeper, kit, target); }, 380);
+      if (result === 'goal') setTimeout(() => { if (s === session) beaten(target); }, 380);
       if (result !== 'wide') cheer(result === 'saved' ? 0.4 : 0.55);
       setTimeout(() => { if (s === session) out(off ? 'corner' : result); }, result === 'goal' ? 3100 : 1900);
     }
