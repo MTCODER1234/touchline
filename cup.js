@@ -15,8 +15,6 @@ const CLUBS = [
   ['PSV Eindhoven', 'PSV', 80, '#E1262D', '#FFFFFF'], ['Slavia Prague', 'SLA', 75, '#D6232B', '#FFFFFF'], ['AEK Athens', 'AEK', 74, '#F2C318', '#1B2233'],
   ['Feyenoord', 'FEY', 78, '#D9232E', '#1B2233'], ['Sabah', 'SAB', 66, '#2C7FC0', '#FFFFFF'], ['Slovan Bratislava', 'SLO', 67, '#4AA3DF', '#4AA3DF'],
 ];
-// What the tags say
-const TAGS = { BVB: 'DOR', PSG: 'PAR', PSV: 'EIN', LAS: 'LNZ', INT: 'MIL', YOU: '' };
 const club = (code) => CLUBS.findIndex((c) => c[1] === code), YOU = club('YOU'), GAMES = 8;
 // The real 2026/27 fixtures, home side first, with the real scores for the first six matchdays
 const SEASON = [
@@ -125,7 +123,12 @@ const ordinal = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', '
 
 /* ---------- opponents ---------- */
 const farApart = (a, b) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) > 130; };
-const clubTag = (i) => ({ code: TAGS[CLUBS[i][1]] || CLUBS[i][1], c1: CLUBS[i][3] });
+// Every club gets a made up crest in its own colours, built from the same parts as yours
+const CREST = { shapes: ['Pointed', 'Hexagon', 'Classic'], patterns: ['Halves', 'Sash', 'Hoops', 'Plain'], icons: Object.keys(ICONS).filter((k) => k !== 'Star' && k !== 'Crown') };
+function clubTag(i) {
+  const [, , , c1, c3] = CLUBS[i], second = [c3, '#FFFFFF', '#1B2233'].find((c) => farApart(c, c1)), n = i * 7 + 3;
+  return { shape: CREST.shapes[n % 3], pattern: CREST.patterns[(n >> 1) % 4], icon: CREST.icons[(i * 5 + 1) % CREST.icons.length], c1, c2: second };
+}
 const clubKit = (i) => ({ design: 'Plain', c1: CLUBS[i][3], c2: '#FFFFFF', c3: CLUBS[i][4] });
 // Squads stay the same all season, apart from the players you bought
 function squadsOf(cup) {
@@ -182,6 +185,7 @@ function bracketHtml(cup) {
     return `<section class="${n === 4 ? 'last' : ''}"><h3>${name}</h3><div>${n === 4 ? CUP_ART(150) : ''}${list.map((k) => `<div class="tie ${isMine(k) ? 'you' : ''}">${side(k, 0)}${side(k, 1)}${k.pens ? `<small>${clubName(k.win)} on penalties</small>` : k.extra ? '<small>After extra time</small>' : ''}</div>`).join('')}</div></section>`;
   }).join('')}</div>`;
 }
+const fixturesHtml = (d) => `<h2 style="font-size:40px;margin-bottom:16px">Matchday ${d} fixtures</h2><div class="ties">${SEASON[d - 1].map(([a, b]) => `<div class="tie small ${a === YOU || b === YOU ? 'you' : ''}">${mark(a, 40)}<span>${clubName(a)}</span><b class="big">v</b><span>${clubName(b)}</span>${mark(b, 40)}</div>`).join('')}</div>`;
 const resultsHtml = (cup, d) => `<h2 style="font-size:40px;margin-bottom:16px">Matchday ${d} results</h2><div class="ties">${cup.results[d].map(([a, b, x, y]) => `<div class="tie small ${a === YOU || b === YOU ? 'you' : ''}">${mark(a, 40)}<span>${clubName(a)}</span><b class="big">${x} : ${y}</b><span>${clubName(b)}</span>${mark(b, 40)}</div>`).join('')}</div>`;
 
 // The teams walk out: lights on, badges in, trophy on its stand
@@ -202,7 +206,7 @@ async function cupHub() {
   for (;;) {
     save();
     const next = nextGame(cup), last = cup.day - 1, won = cup.champion === YOU;
-    const tabs = [['table', 'Table'], ...(cup.results[last] ? [['results', 'Last results']] : []), ...(cup.ko ? [['rounds', 'Knockouts']] : [])];
+    const tabs = [['table', 'Table'], ...(!cup.ko ? [['games', 'Fixtures']] : []), ...(cup.results[last] ? [['results', 'Last results']] : []), ...(cup.ko ? [['rounds', 'Knockouts']] : [])];
     const foe = next && CLUBS[next.foe];
     const v = await ask(`<div class="cupback">${ART.stands}</div><div class="page cup hub">
       <div class="col hubside"><h1>Champions<br>League</h1>
@@ -210,7 +214,7 @@ async function cupHub() {
           <button class="play sun" data-v="play">Play match</button>` : `<div class="sheet col nextup">${CUP_ART(130)}<h2 style="font-size:40px">${won ? 'You are the champions!' : clubName(cup.champion) + ' are champions'}</h2><span class="mut">${won ? 'Nobody saw that coming.' : esc(cup.out || '')}</span></div>`}
         <p style="font-size:18px">You ${cup.ko ? 'finished' : 'are'} <strong>${ordinal(place(cup))}</strong> with <strong>${points(cup.rows[YOU])} points</strong>.</p>
         <div class="row" style="margin-top:auto"><button class="ghost grow" data-v="menu">Main menu</button><button class="ghost grow" data-v="again">Start again</button></div></div>
-      <div class="sheet grow hubmain" data-scroll="hub${tab}"><div class="seg" style="margin-bottom:14px">${tabs.map(([k, l]) => `<button data-v="tab:${k}" class="${tab === k ? 'on' : ''}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>${tab === 'table' ? tableHtml(cup) : tab === 'results' ? resultsHtml(cup, last) : bracketHtml(cup)}</div></div>`);
+      <div class="sheet grow hubmain" data-scroll="hub${tab}"><div class="seg" style="margin-bottom:14px">${tabs.map(([k, l]) => `<button data-v="tab:${k}" class="${tab === k ? 'on' : ''}" aria-pressed="${tab === k}">${l}</button>`).join('')}</div>${tab === 'table' ? tableHtml(cup) : tab === 'games' ? fixturesHtml(cup.day) : tab === 'results' ? resultsHtml(cup, last) : bracketHtml(cup)}</div></div>`);
     if (v.startsWith('tab:')) tab = v.slice(4);
     if (v === 'menu') return goHome();
     if (v === 'again' && (await askOver('<div class="box"><h2>Start again?</h2><p>This ends your current run.</p><div class="row"><button class="gold" data-v="yes">Start again</button><button class="ghost" data-v="no">Keep playing</button></div></div>')) === 'yes') { store(CUP_SAVE, null); return goHome(); }
