@@ -408,7 +408,7 @@ async function playShot(p, t, { pen = false, title } = {}) {
   if (wall) title = 'Free kick';
   stage.onclick = null; document.onkeydown = null;
   const base = { shooter: p, keeper, d, shoot: stat(G, p, 'shoot'), keep: stat(G, keeper, 'keep'), title };
-  if (T.bot) return { result: await saveShot({ ...base, kit: K.kit, rivalKit: T.kit, level: G.level, wall }) };
+  if (T.bot) return { result: await saveShot({ ...base, kit: K.kit, rivalKit: T.kit, level: G.level, wall, still: pen || wall }) };
   let read = null;
   if (G.duo) {
     await handOver(K, `${esc(p.name)} is about to shoot. Choose where ${esc(keeper.name)} goes, and don’t let on.`);
