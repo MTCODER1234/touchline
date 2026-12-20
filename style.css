@@ -232,6 +232,8 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .walkout>p { font-size:76px; text-align:center; } .walkout>p small { display:block; font:600 22px/1.3 Saira,sans-serif; margin-top:10px; color:#C3CCF5; } .walkout .versus { font-size:110px; line-height:1; }
 .phone .walkout>p { font-size:44px; } .phone .walkout>p small { font-size:16px; margin-top:4px; } .phone .walkout .versus { font-size:64px; }
 /* Shots: the stadium stands still and everything that moves has its own layer, which keeps it smooth */
-.back, #keeper, #rival, #feet, #shade, #kickball, #man, #shotball, #hands, #inball, #far, #net { will-change:transform; }
-#fp .back g, .cupback g { animation:none !important; }
+#keeper, #rival, #feet, #shade, #kickball, #man, #shotball, #hands, #inball, #far, #net { will-change:transform; }
+#scenery g, .cupback g { animation:none !important; }
 .run .step { animation:step .22s ease-in-out infinite alternate; } .run .step.two { animation-delay:-.22s; } @keyframes step { to { transform:translateY(-4px); } }
+#scenery { position:fixed; left:0; top:0; width:1440px; height:900px; overflow:hidden; transform-origin:0 0; pointer-events:none; z-index:5; } .shooting #scenery { z-index:auto; background:#A9D6F2; } .shooting #scenery.night { background:#040814; }
+.set { position:absolute; inset:0; transform-origin:0 0; will-change:transform; opacity:.002; } .shooting .set.on { opacity:1; } .shooting [data-on=front] #behind { opacity:0; } .shooting #stage, #fp { background:none !important; }

@@ -12,15 +12,36 @@ const wait = (ms) => { const s = session; return new Promise((go) => setTimeout(
 // fill the screen at a readable size instead. The first person scenes always keep their shape.
 const root = document.documentElement, safe = document.createElement('div');
 safe.id = 'safe'; document.body.append(safe);
+const scenery = document.createElement('div');
+scenery.id = 'scenery'; stage.before(scenery);
+const sceneScale = () => { const b = safe.getBoundingClientRect(); return Math.min(b.width / 1440, b.height / 900); };
 function fit() {
   if (document.activeElement?.tagName === 'INPUT' && root.classList.contains('phone')) return; // the keyboard is open
   const { left, top, width, height } = safe.getBoundingClientRect(), small = Math.min(width, height) < 560;
+  const all = Math.min(width / 1440, height / 900);
+  scenery.style.transform = `translate(${left + (width - 1440 * all) / 2}px, ${top + (height - 900 * all) / 2}px) scale(${all})`;
+  scenery.className = stage.className; root.classList.toggle('shooting', !!stage.querySelector('#fp'));
   const scene = !!stage.querySelector('#fp, .event'), pitch = !scene && !!stage.querySelector('#pitch'), phone = small && !scene;
   for (const [name, on] of Object.entries({ small, phone, pitch: phone && pitch, upright: height > width })) root.classList.toggle(name, on);
   const [w, h] = !phone ? [1440, 900] : pitch ? [1150, 552] : [900, 470], k = Math.min(width / w, height / h);
   const W = phone ? width / k : 1440, H = phone ? height / k : 900;
   Object.assign(stage.style, { width: W + 'px', height: H + 'px', transform: `translate(${left + (width - W * k) / 2}px, ${top + (height - H * k) / 2}px) scale(${k})` });
 }
+// The stadium for both shot views is built once per match and waits behind the board, so switching to a shot is instant
+let built = '', sharp = 1;
+function buildScenery() {
+  const key = JSON.stringify([stage.classList.contains('night'), G.teams.map((T) => [T.kit, T.badge]), innerWidth, innerHeight]);
+  if (key === built) return;
+  built = key; paintTeams(G.teams); fit();
+  // Drawn at the size of the screen, so it stays crisp
+  sharp = Math.max(0.5, sceneScale());
+  const art = (field) => (ART.stands + field).replace('<svg width="1440" height="900"', `<svg width="${1440 * sharp}" height="${900 * sharp}"`);
+  scenery.innerHTML = `<div class="set" id="front">${art(ART.field)}</div><div class="set" id="behind">${art(ART.kfield)}</div>`;
+  fillCrests(scenery); setScene('');
+}
+// Moves one of the two sets the same way as the things in front of it
+function moveSet(id, move, ox, oy, down = 0) { document.getElementById(id).style.transform = `translate(${ox}px,${oy}px) ${move} translate(${-ox}px,${down - oy}px) scale(${1 / sharp})`; }
+function setScene(on) { scenery.dataset.on = on; for (const el of scenery.children) { el.classList.toggle('on', el.id === on); if (el.id !== on) moveSet(el.id, 'scale(.5)', 720, 480); } }
 new MutationObserver(fit).observe(stage, { childList: true });
 addEventListener('resize', fit); fit();
 
@@ -60,7 +81,7 @@ function crestInner(b) {
   return `<defs><clipPath id="${id}"><path d="${shape}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="100" height="120" fill="${b.c1}"/><path d="${PATTERNS[b.pattern]}" fill="${b.c2}"/></g><path d="${shape}" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round"/><path d="${shape}" fill="none" stroke="#10223F" stroke-width="4.5" stroke-linejoin="round"/><circle cx="50" cy="58" r="26" fill="#fff" stroke="#10223F" stroke-width="3"/><path d="${ICONS[b.icon]}" transform="translate(50 58)" fill="#10223F" fill-rule="evenodd"/>`;
 }
 const crest = (b, h) => `<svg width="${h * 5 / 6}" height="${h}" viewBox="-5 -4 110 128" aria-hidden="true" style="flex:none">${crestInner(b)}</svg>`;
-const fillCrests = () => stage.querySelectorAll('svg[data-crest]').forEach((el) => { el.setAttribute('viewBox', '-5 -4 110 128'); el.innerHTML = crestInner(G.teams[+el.dataset.crest].badge); });
+const fillCrests = (box = stage) => box.querySelectorAll('svg[data-crest]').forEach((el) => { el.setAttribute('viewBox', '-5 -4 110 128'); el.innerHTML = crestInner(G.teams[+el.dataset.crest].badge); });
 
 // Shirt patterns are drawn large and cut to the shape of the shirt
 const DESIGNS = {
@@ -96,7 +117,7 @@ const ghost = `<svg width="60" height="60" viewBox="0 0 48 48" aria-hidden="true
 const shirt = (num, kit, size) => `<svg width="${size}" height="${size * 0.68}" viewBox="6 10.500 36 24.500" aria-hidden="true">${shirtArt(kit, SHIRT)}${collar(edge(kit))}${number(num, kit)}</svg>`;
 const ballSvg = (size) => `<svg width="${size}" height="${size}" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8.2" fill="#fff" stroke="#10223F" stroke-width=".7"/><path d="M9 5.8l3 2.2-1.1 3.5H7.1L6 8z" fill="#10223F"/><path d="M9 5.8V3M12 8l2.7-.9M10.9 11.5l1.7 2.3M7.1 11.5l-1.7 2.3M6 8l-2.7-.9" stroke="#10223F" stroke-width=".7"/><path d="M6.8 1.3L9 3l2.2-1.7zM16.9 7.2l-2.2-.1.2 3 1.6 1.2zM12.6 13.8l-1 2.8 2.6-1.4zM5.4 13.8l1 2.8-2.6-1.4zM1.1 7.2l2.2-.1-.2 3-1.6 1.2z" fill="#10223F"/></svg>`;
 function paintTeams(teams) {
-  const set = (k, v) => stage.style.setProperty(k, v);
+  const set = (k, v) => { stage.style.setProperty(k, v); scenery.style.setProperty(k, v); };
   set('--h1', teams[0].kit.c1); set('--h2', teams[0].kit.c2); set('--a1', teams[1].kit.c1); set('--a2', teams[1].kit.c2);
 }
 

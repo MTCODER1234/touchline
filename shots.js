@@ -42,25 +42,24 @@ function drawNet(canvas, { x: cx, y: cy }, t) {
   c.strokeStyle = '#FFD23F'; c.lineWidth = 16; c.lineJoin = 'round'; c.beginPath(); c.moveTo(375, 483); c.lineTo(375, 250); c.lineTo(1065, 250); c.lineTo(1065, 483); c.stroke();
   c.globalAlpha = 1;
 }
-// The stadium is a heavy drawing, so it gets a layer of its own that never has to be drawn twice
-const BACK = (field) => `<div class="abs back" style="inset:0">${ART.stands}${field}</div>`;
 // When you concede, the camera cuts to the front of the goal so you see the ball hit the net behind you
 // It is built before the shot and kept invisible, so there is no hitch when the ball goes in
 function concede(fp, keeper, kit) {
   const s = session, cut = document.createElement('div'), $ = (id) => cut.querySelector('#' + id);
   cut.className = 'abs'; cut.style.cssText = 'inset:0;overflow:hidden;opacity:.002;pointer-events:none';
-  cut.innerHTML = `<div class="abs" id="far" style="inset:0;transform-origin:720px 480px;transform:scale(1.15)">${BACK(ART.field)}${NET('net')}<div class="abs" id="beaten" style="left:622px;top:292px;transform-origin:50% 90%">${floatFig(196, keeper.num, kit, true)}</div><div class="abs" id="inball" style="left:666px;top:426px">${ballSvg(108)}</div></div>`;
+  cut.innerHTML = `<div class="abs" id="far" style="inset:0;transform-origin:720px 480px;transform:scale(1.15)">${NET('net')}<div class="abs" id="beaten" style="left:649px;top:344px;transform-origin:50% 90%">${floatFig(142, keeper.num, kit, true)}</div><div class="abs" id="inball" style="left:666px;top:426px">${ballSvg(108)}</div></div>`;
   fp.insertBefore(cut, fp.querySelector('.tag'));
   return (target) => {
     const spot = { x: 720 - (target.x - 720) * 0.58, y: 285 + (target.y - 220) * 0.32 }, start = performance.now(), dive = spot.x > 720 ? 1 : -1;
     $('beaten').style.transform = `translate(${dive * 60}px,10px) rotate(${dive * 35}deg)`;
-    cut.style.opacity = 1; document.getElementById('cam').style.opacity = 0;
+    cut.style.opacity = 1; for (const id of ['cam', 'arms', 'hands']) document.getElementById(id).style.opacity = 0; setScene('front');
     (function tick(now) {
       if (s !== session || !cut.isConnected) return;
       const t = Math.max(0, (now - start) / 1000 - 0.18), fly = Math.min(1, Math.max(0, now - start) / 180), y = spot.y + (452 - spot.y) * dropTo(t);
       $('inball').style.transform = `translate(${spot.x - 720}px,${y - 480}px) scale(${0.95 - 0.45 * fly}) rotate(${Math.min(t, 0.8) * 300}deg)`;
       drawNet($('net'), spot, t);
-      $('far').style.transform = `scale(${1.15 + (calm.matches ? 0 : 0.25 * Math.min(1, t / 1.5))})`;
+      const zoom = `scale(${1.15 + (calm.matches ? 0 : 0.25 * Math.min(1, t / 1.5))})`;
+      $('far').style.transform = zoom; moveSet('front', zoom, 720, 480);
       requestAnimationFrame(tick);
     })(start);
   };
@@ -70,7 +69,8 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
   // The wall stands between the ball and one side of the goal, so you have to bend it or go over
   const wallX = wall ? 720 + (Math.random() < 0.5 ? -1 : 1) * 70 : 0, W = wall ? { l: wallX - 170, r: wallX + 170, t: 508, b: 622 } : null;
   const how = still ? (wall ? 'Flick the ball around the wall or over it' : 'Hold the ball and sway to shift the keeper, then flick') : 'Hold the ball, shuffle it one way, then flick it at goal';
-  stage.innerHTML = `<div class="fp" id="fp"><div class="world" id="world">${BACK(ART.field)}${NET('net', 'visibility:hidden')}<div class="abs" id="keeper" style="left:622px;top:292px">${floatFig(196, keeper.num, rivalKit, true)}</div></div>
+  buildScenery(); setScene('front');
+  stage.innerHTML = `<div class="fp" id="fp"><div class="world" id="world">${NET('net', 'visibility:hidden')}<div class="abs" id="keeper" style="left:649px;top:344px">${floatFig(142, keeper.num, rivalKit, true)}</div></div>
     ${wall ? `<div class="abs" style="left:${W.l - 6}px;top:444px;display:flex;align-items:flex-end;height:182px">${[4, 6, 3, 5].map((n) => `<span style="width:88px;display:flex;justify-content:center">${floatFig(142, n, rivalKit)}</span>`).join('')}</div>` : ''}
     <div id="rival" style="left:100px;top:420px;transform-origin:50% 90%" class="abs run">${rival ? floatFig(250, rival.num, rivalKit) : ''}</div>
     <svg class="abs" width="1440" height="900" style="left:0;top:0;pointer-events:none" aria-hidden="true"><path id="trace" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/></svg>
@@ -139,8 +139,8 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
     if (W) { const i = fly.route.findIndex((p) => p.x > W.l + 12 && p.x < W.r - 12 && p.y > W.t + 14 && p.y < W.b - 30); if (i > 0) { fly.result = 'wall'; fly.route = fly.route.slice(0, i + 1); fly.time *= 0.5; } }
     fly.kmh = Math.round(clamp(138 - drawTime * 75, 62, 128) + (shoot - 85) * 0.8);
     const side = Math.sign(fly.spot.x - fly.from) || 1, far = Math.abs(fly.spot.x - fly.from), got = fly.result === 'saved' || fly.result === 'corner';
-    fly.diveX = got ? fly.spot.x - 720 - side * 88 : lean + side * Math.min(far * 0.7, fly.reachPx * 0.6);
-    fly.diveY = got ? (fly.spot.y - 385) * 0.7 : 0; fly.tilt = side * Math.min(72, far * 0.4);
+    fly.diveX = got ? fly.spot.x - 720 - side * 64 : lean + side * Math.min(far * 0.7, fly.reachPx * 0.6);
+    fly.diveY = got ? Math.min(0, (fly.spot.y - 415) * 0.9) : 0; fly.tilt = side * Math.min(72, far * 0.4);
     path = []; draw(); phase = 'fly'; $('foot').style.transform = 'translate(-90px,-84px) rotate(-18deg)';
   }
   function finish(result) {
@@ -189,7 +189,8 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
       if (fly.result !== 'wall') $('keeper').style.transform = `translate(${from + (fly.diveX - from) * glide}px,${fly.diveY * glide - Math.sin(Math.PI * g) * 26}px) rotate(${fly.tilt * glide}deg)`;
       if (k === 1 && phase === 'fly') finish(fly.result);
     }
-    $('world').style.transform = `translateX(${pan}px) scale(${S * zoom})`;
+    const view = `translateX(${pan}px) scale(${S * zoom})`;
+    $('world').style.transform = view; moveSet('front', view, 720, 480);
     requestAnimationFrame(tick);
   }
   ball.focus({ preventScroll: true });
@@ -232,12 +233,13 @@ ART.frame = ART.frame.replaceAll('M106 900V110H1334V900', 'M106 1020V110H1334V10
 const groundAt = (z) => 330 + 620 / z;
 function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall = false, title = 'You’re in goal' }) {
   const s = session, z = clamp(d, 1.5, 8), ground = groundAt(z), size = clamp(600 / z, 96, 380), k = Math.min(d, 7), o = edge(kit);
-  stage.innerHTML = `<div class="fp" id="fp" tabindex="0" aria-label="You are in goal. Move your gloves with the mouse, a finger or the arrow keys" style="cursor:none"><div class="abs" id="cam" style="inset:0;transform-origin:720px 900px;will-change:transform"><div class="abs" style="inset:0;transform:translateY(-12px)">${BACK(ART.kfield)}</div>
+  buildScenery(); setScene('behind');
+  stage.innerHTML = `<div class="fp" id="fp" tabindex="0" aria-label="You are in goal. Move your gloves with the mouse, a finger or the arrow keys" style="cursor:none"><div class="abs" id="cam" style="inset:0;transform-origin:720px 900px;will-change:transform">
       <div class="abs run" id="man" style="left:${720 - size / 2}px;top:${ground - size * 0.93}px;transform-origin:50% 93%">${floatFig(size, shooter.num, rivalKit)}</div>
       ${wall ? `<div class="abs" style="left:430px;top:${ground - 40}px;display:flex">${[4, 6, 3].map((n) => `<span style="width:96px;display:flex;justify-content:center">${floatFig(158, n, kit)}</span>`).join('')}</div>` : ''}
       <div class="abs" id="shade" style="left:666px;top:0;width:108px;height:30px;border-radius:50%;background:#04101F;opacity:.4"></div>
       <div class="abs" id="shotball" style="left:666px;top:0;width:108px;height:108px">${ballSvg(108)}</div>${ART.frame}</div>
-    <svg class="abs" width="1440" height="900" style="left:0;top:0;pointer-events:none" aria-hidden="true"><g stroke-linecap="round"><path id="armL" stroke="${o}" stroke-width="84"/><path id="armL2" stroke="${kit.c1}" stroke-width="74"/><path id="armR" stroke="${o}" stroke-width="84"/><path id="armR2" stroke="${kit.c1}" stroke-width="74"/></g></svg>
+    <svg class="abs" id="arms" width="1440" height="900" style="left:0;top:0;pointer-events:none" aria-hidden="true"><g stroke-linecap="round"><path id="armL" stroke="${o}" stroke-width="84"/><path id="armL2" stroke="${kit.c1}" stroke-width="74"/><path id="armR" stroke="${o}" stroke-width="84"/><path id="armR2" stroke="${kit.c1}" stroke-width="74"/></g></svg>
     <div class="abs" id="hands" style="left:560px;top:430px;width:320px;height:180px;pointer-events:none"><svg id="gloves" width="320" height="180" viewBox="0 0 320 180" style="overflow:visible" aria-hidden="true"><g transform="translate(156 8) scale(-1 1) rotate(8 66 100)">${glove(kit.c1)}</g><g transform="translate(164 8) rotate(8 66 100)">${glove(kit.c1)}</g></svg></div>
     ${tag('left', esc(shooter.name), 'Shooting', shoot, 'var(--hot)')}${tag('right', esc(keeper.name), 'Keeping', keep, 'var(--cool)')}
     <div id="msg">${head(title, 'Follow the ball with your gloves. He may fake one way first')}</div></div>`;
@@ -269,7 +271,8 @@ function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall 
       const path = `M${hx} ${hy}Q${(hx + sx) / 2 + dir * 60} ${(hy + 960) / 2 + 30} ${sx} 980`;
       $(id).setAttribute('d', path); $(id + '2').setAttribute('d', path); $(id).style.fill = $(id + '2').style.fill = 'none';
     }
-    if (!calm.matches) $('cam').style.transform = `translate(${-lean * 34}px,${(520 - pos.y) * 0.04}px) rotate(${lean * -1.6}deg) scale(1.06)`;
+    const view = calm.matches ? '' : `translate(${-lean * 34}px,${(520 - pos.y) * 0.04}px) rotate(${lean * -1.6}deg) scale(1.06)`;
+    if (result !== 'goal' || $('cam').style.opacity !== '0') { $('cam').style.transform = view; moveSet('behind', view, 720, 900, -12); }
 
     // Run up: he jogs in, then leans. A fake leans away from where the ball will go
     const f = clamp((t - run) / T, 0, 1), near = clamp(t / run, 0, 1), zt = z + (1 - near) * 1.5, sc = z / zt, gy = groundAt(zt);

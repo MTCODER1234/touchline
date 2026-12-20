@@ -26,7 +26,7 @@ function goHome() { startScreen(); return new Promise(() => {}); }
 
 /* ---------- start ---------- */
 async function startScreen() {
-  session++; G = null; root.classList.remove('cl');
+  session++; G = null; root.classList.remove('cl'); scenery.innerHTML = built = '';
   const kits = [{ c1: '#E14A1F', c2: '#FFFFFF', c3: '#FFFFFF', design: 'Sleeves' }, { c1: '#2350C8', c2: '#5DB7E8', c3: '#FFFFFF', design: 'Plain' }];
   const badges = [{ shape: 'Classic', pattern: 'Stripes', icon: 'Wave', c1: '#E14A1F', c2: '#FFFFFF' }, { shape: 'Hexagon', pattern: 'Halves', icon: 'Bolt', c1: '#2350C8', c2: '#5DB7E8' }];
   for (;;) {
@@ -493,7 +493,7 @@ async function showEvent() {
 /* ---------- playing the match ---------- */
 async function match() {
   const m = G.match;
-  matchScreen();
+  matchScreen(); buildScenery();
   if (G.fresh && G.cup) { await walkout(); matchScreen(); }
   if (G.fresh) { G.fresh = false; await toast('Kick off', `${G.teams[m.first].name} start with the ball`, 1600); }
   if (G.pendingEvent) { await showEvent(); G.pendingEvent = false; matchScreen(); }
@@ -524,6 +524,7 @@ async function match() {
   G.stage = isLevel(m) && (!G.cup || m.decides) ? 'pens' : 'result';
 }
 async function shootout() {
+  buildScenery();
   const P = (G.pens ||= { kicks: [[], []], next: 0 });
   const takers = [0, 1].map((t) => onPitch(G, t).filter((p) => p.role !== 'GK').sort((a, b) => b.shoot - a.shoot));
   const n = (t) => P.kicks[t].filter(Boolean).length, over = () => {
