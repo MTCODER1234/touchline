@@ -419,16 +419,34 @@ async function playShot(p, t, { pen = false, title } = {}) {
   const rival = foe && dist(foe, p) <= 4 ? Object.assign(Object.create(foe), { away: dist(foe, p) }) : null;
   return { result: await takeShot({ ...base, rival, kit: T.kit, rivalKit: K.kit, read, wall, still: pen || wall }), blocker: foe };
 }
+// The goal goes to the screen: the lines come out, then the verdict. Returns true if it stands
+async function varReview(p, t) {
+  const stands = Math.random() < 0.5, last = 400, striker = last + (stands ? -34 : 30), el = document.createElement('div');
+  const foe = onPitch(G, 1 - t).filter((q) => q.role === 'DEF')[0] || onPitch(G, 1 - t)[0];
+  const man = (x, y, q, side, name) => `<div class="man" style="left:${x - 150}px;top:${y}px">${shirt(q.num, G.teams[side].kit, 150)}<span>${esc(name)}</span></div>`;
+  el.className = 'var'; el.setAttribute('role', 'status');
+  el.innerHTML = `<div class="screen"><div class="replay"><i class="turf"></i>${man(last, 70, foe, 1 - t, foe.name)}${man(striker, 245, p, t, p.name)}<i class="line def" style="left:${last - 9}px"></i><i class="line att" style="left:${striker - 9}px"></i></div>
+    <i class="scan"></i><b class="badge">VAR</b><p class="check">Checking for offside</p>
+    <div class="verdict ${stands ? 'yes' : 'no'}"><strong>${stands ? 'Goal allowed' : 'Not allowed'}</strong><span>${stands ? `Onside. ${esc(p.name)}’s goal stands` : `${esc(p.name)} was offside`}</span></div></div>`;
+  crowdLevel(0.08, 0.4); stage.append(el);
+  await wait(3600);
+  el.classList.add('done'); crowdLevel(CROWD, 0.5);
+  if (stands) { cheer(); confetti(el, [G.teams[t].kit.c1, G.teams[t].kit.c2, '#FFD23F']); }
+  await wait(2300); el.remove();
+  return stands;
+}
 async function matchShot(p) {
   const m = G.match, t = me();
-  let { result, blocker } = await playShot(p, t);
-  if (result === 'goal' && m.varCheck) {
-    m.varCheck = false;
-    await askOver(`<div class="box"><svg width="300" height="190" viewBox="0 0 300 190" aria-hidden="true">${ART.events.var}</svg><h2>VAR check</h2><p>The goal is under review. ${esc(p.name)} has to score it again.</p><button class="gold" data-v="ok">Take it again</button></div>`);
-    ({ result, blocker } = await playShot(p, t));
+  const open = !isFree(G, p);
+  let { result, blocker } = await playShot(p, t), ruledOut = false;
+  // You can't be offside from a direct free kick, so only goals from open play are checked
+  if (result === 'goal' && m.varCheck && open) {
+    m.varCheck = false; ruledOut = !(await varReview(p, t));
+    if (ruledOut) result = 'saved';
   }
   const kick = finishShot(G, p, result, blocker), corner = !kick && m.actions > 0;
   note = { goal: `${p.name} scores!`, saved: `${keeperOf(G, 1 - t).name} saves it`, corner: corner ? 'Corner. Swing it in with a long ball' : `${keeperOf(G, 1 - t).name} tips it away`, wide: `${p.name} misses the target`, post: `${p.name} hits the post`, block: `${p.name} is blocked` }[result];
+  if (ruledOut) note = `VAR rules out the goal. ${p.name} was offside`;
   ui = { sel: null, mode: null }; save(); matchScreen();
   if (corner) { note = 'Corner. Swing it in with a long ball'; sync(); await toast('Corner', `${G.teams[t].name} have 3 actions`, 1500); }
   if (kick) await toast(`${m.score[0]}  :  ${m.score[1]}`, `${p.name} scores for ${G.teams[t].name}, ${m.scorers[m.scorers.length - 1].min}’`, 1800);

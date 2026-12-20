@@ -286,7 +286,7 @@ function drawEvent(G) {
   if (kind === 'crowd') { m.extra[t]++; e.text = `${name(t)} get 1 extra action.`; m.active.until = m.turn; }
   if (kind === 'fire') { p.mods.push({ by: 15, until: last }); e.text = `${p.name} (${name(t)}) is on fire.`; }
   if (kind === 'rumour') { p.mods.push({ by: -10, until: last }); e.text = `${p.name} (${name(t)}) has his mind on other things.`; }
-  if (kind === 'var') { m.varCheck = true; m.active.until = 99; e.text = 'The next goal will be checked.'; }
+  if (kind === 'var') { m.varCheck = true; m.active.until = 99; e.text = 'The next goal from open play will be checked.'; }
   if (kind === 'penalty') { e.pen = t; m.active.until = 0; e.text = `Handball in the box! ${name(t)} have a penalty.`; }
   if (kind === 'speech') { if (level) { m.extra[0]++; m.extra[1]++; } else m.extra[behind] += 2; m.active.until = m.turn; e.text = level ? 'It is level, so both teams get 1 extra action.' : `${name(behind)} get 2 extra actions.`; }
   if (kind === 'crowd' || kind === 'speech') { m.actions += m.extra[m.side]; m.total = m.actions; m.extra[m.side] = 0; }
