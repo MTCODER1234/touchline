@@ -104,7 +104,7 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .act { min-height:50px; border-radius:13px; background:var(--soft); display:flex; justify-content:space-between; align-items:center; padding:0 16px; font-size:17px; font-weight:600; }
 .act small { font-size:14px; font-weight:400; } .act.on { background:var(--sun); color:#10223F; } .act:hover:not(:disabled):not(.on) { filter:brightness(1.15); }
 .pip { width:22px; height:10px; border-radius:5px; background:var(--line); } .pip.on { background:var(--btn); }
-.toast { left:580px; top:392px; transform:translate(-50%,-50%); z-index:8; background:#10223F; color:#fff; border-radius:14px; padding:16px 34px; font:800 64px/1 var(--big); text-align:center; white-space:nowrap; pointer-events:none; }
+.toast { left:580px; top:392px; transform:translate(-50%,-50%); z-index:30; background:#10223F; color:#fff; border-radius:14px; padding:16px 34px; font:800 64px/1 var(--big); text-align:center; white-space:nowrap; pointer-events:none; }
 .toast small { display:block; font:500 18px/1.4 Saira,sans-serif; }
 .log { min-height:66px; font-size:16px; }
 

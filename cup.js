@@ -131,7 +131,8 @@ function clubTag(i) {
 const clubKit = (i) => ({ design: 'Plain', c1: CLUBS[i][3], c2: '#FFFFFF', c3: CLUBS[i][4] });
 // Squads stay the same all season, apart from the players you bought
 function squadsOf(cup) {
-  if (cup.squads) return cup.squads;
+  if (cup.squads && cup.real) return cup.squads;
+  cup.real = true;
   const mine = G.teams[0].squad.map((p) => p.name);
   return (cup.squads = makeSquads().map((list) => list.filter((p) => !mine.includes(p.name))));
 }
