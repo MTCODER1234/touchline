@@ -125,7 +125,7 @@ const ordinal = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', '
 const farApart = (a, b) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) > 130; };
 // Every club gets a made up crest in its own colours. Emblems are dealt out in order and don't stand for anything
 function clubTag(i) {
-  const [, , , c1, c3] = CLUBS[i], second = [c3, '#FFFFFF', '#1B2233'].find((c) => farApart(c, c1)), names = Object.keys(EMBLEMS);
+  const [, , , c1, c3] = CLUBS[i], second = [c3, '#FFFFFF', '#1B2233'].find((c) => Math.abs(lightness(c) - lightness(c1)) > 75) || '#FFFFFF', names = Object.keys(EMBLEMS);
   return { shape: (i * 2 + 1) % CLUB_SHAPES.length, field: (i + Math.floor(i / 6)) % CLUB_FIELDS.length, emblem: names[(i * 5 + Math.floor(i / 12)) % names.length], c1, c2: second };
 }
 const clubKit = (i) => ({ design: 'Plain', c1: CLUBS[i][3], c2: '#FFFFFF', c3: CLUBS[i][4] });

@@ -29,7 +29,11 @@ addEventListener('resize', fit); fit();
 const tagArt = (b) => `<rect x="0" y="22" width="100" height="76" rx="13" fill="${b.c1}" stroke="${lightness(b.c1) < 70 ? '#AFC0E4' : '#10223F'}" stroke-width="5"/><text x="50" y="78" text-anchor="middle" font-family="Saira Extra Condensed, Arial Narrow, sans-serif" font-weight="800" font-size="51" fill="${pale(b.c1) ? '#10223F' : '#fff'}">${b.code}</text>`;
 // Made up club crests: a shield in two colours with one bold emblem on it
 const CLUB_SHAPES = ['M50 4Q70 14 94 14V62Q94 96 50 117Q6 96 6 62V14Q30 14 50 4Z', 'M10 10H90L95 24V66Q92 92 50 117Q8 92 5 66V24Z', 'M6 10Q28 18 50 6Q72 18 94 10V70Q90 100 50 116Q10 100 6 70Z', 'M50 5L92 20V72L50 116L8 72V20Z', 'M8 8H92V80Q92 104 50 116Q8 104 8 80Z'];
-const CLUB_FIELDS = ['M0 0H100V30H0Z', 'M0 88L50 66L100 88V120H0Z', 'M0 0H100V120H0ZM50 22A38 38 0 1 0 50.1 22Z', 'M0 0H50V60H0ZM50 60H100V120H50Z', 'M0 84Q12 76 25 84T50 84T75 84T100 84V120H0Z', 'M0 0H16V120H0ZM84 0H100V120H84Z'];
+// Each layout is one flat block of the second colour, then where the emblem sits and how big it is
+const CLUB_FIELDS = [
+  ['', 50, 57, 1.15], ['M0 86H100V120H0Z', 50, 48, 0.95], ['M0 0H100V32H0Z', 50, 67, 0.92], ['M0 0H27V120H0Z', 59, 57, 0.86],
+  ['M50 20A39 39 0 1 0 50.1 20Z', 50, 59, 0.98, true], ['M0 72L50 98L100 72V120H0Z', 50, 48, 0.95],
+];
 const EMBLEMS = {
   Anchor: 'M-4 -13H-13V-19H-4V-21A7 7 0 1 1 4 -21V-19H13V-13H4V17Q13 15 16 7L10 8L19 -4L26 10L21 8Q16 26 0 28Q-16 26 -21 8L-26 10L-19 -4L-10 8L-16 7Q-13 15 -4 17Z',
   Leaf: 'M0 -28Q24 -10 18 8Q13 19 3 19V29H-3V19Q-13 19 -18 8Q-24 -10 0 -28ZM-2 -12V14H2V-12Z',
@@ -44,9 +48,10 @@ const EMBLEMS = {
   Wheat: 'M-2 30V16Q-15 15 -16 3Q-5 4 -2 11V3Q-15 1 -16 -11Q-5 -10 -2 -3V-11Q-10 -19 0 -30Q10 -19 2 -11V-3Q5 -10 16 -11Q15 1 2 3V11Q5 4 16 3Q15 15 2 16V30Z',
   Peaks: 'M-29 22L-9 -20L0 -3L8 -14L29 22ZM-9 -9L-15 4L-9 1L-4 5L-3 3Z',
 };
+// Flat crests: two solid colours and a white edge, nothing else
 function clubArt(b) {
-  const id = 'c' + ++uid, shape = CLUB_SHAPES[b.shape], dark = !pale(b.c1), ink = dark ? '#fff' : '#10223F', rim = dark ? '#10223F' : '#fff';
-  return `<defs><clipPath id="${id}"><path d="${shape}"/></clipPath></defs><path d="${shape}" fill="#10223F" stroke="#fff" stroke-width="9" stroke-linejoin="round"/><g clip-path="url(#${id})"><rect width="100" height="120" fill="${b.c1}"/><path d="${CLUB_FIELDS[b.field]}" fill="${b.c2}" fill-rule="evenodd"/><path d="M50 0H100V120H50Z" fill="#000" opacity=".1"/></g><path d="${shape}" fill="none" stroke="#10223F" stroke-width="5" stroke-linejoin="round"/><g transform="translate(50 59) scale(1.12)"><path d="${EMBLEMS[b.emblem]}" fill="none" stroke="${rim}" stroke-width="7" stroke-linejoin="round"/><path d="${EMBLEMS[b.emblem]}" fill="${ink}" fill-rule="evenodd"/></g>`;
+  const id = 'c' + ++uid, shape = CLUB_SHAPES[b.shape], [block, x, y, size, swap] = CLUB_FIELDS[b.field];
+  return `<defs><clipPath id="${id}"><path d="${shape}"/></clipPath></defs><path d="${shape}" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/><g clip-path="url(#${id})"><rect width="100" height="120" fill="${b.c1}"/><path d="${block}" fill="${b.c2}"/></g><path d="${shape}" fill="none" stroke="${b.c2}" stroke-width="6" stroke-linejoin="round"/><path d="${EMBLEMS[b.emblem]}" transform="translate(${x} ${y}) scale(${size})" fill="${swap ? b.c1 : b.c2}" fill-rule="evenodd"/>`;
 }
 function crestInner(b) {
   if (b.emblem) return clubArt(b);
