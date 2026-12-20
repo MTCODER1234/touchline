@@ -1,5 +1,5 @@
 // The rules of the match and the bot. Nothing in this file touches the page.
-const COLS = 17, ROWS = 11, TURNS = 20, GOALS = 3, ACTIONS = 5, EXTRA = 4; // EXTRA is the number of turns in extra time
+const COLS = 17, ROWS = 11, TURNS = 20, GOALS = 3, ACTIONS = 5, RUNS = 3, EXTRA = 4; // RUNS is how often a player can move in one turn, EXTRA is the number of turns in extra time
 const rnd = (n) => Math.floor(Math.random() * n);
 const pickOne = (list) => list[rnd(list.length)];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -84,7 +84,7 @@ function minute(G) {
 function beginTurn(G) {
   const m = G.match;
   m.actions = m.total = ACTIONS + m.extra[m.side]; m.extra[m.side] = 0;
-  onPitch(G, m.side).forEach((p) => { p.moved = false; p.tackled = false; });
+  onPitch(G, m.side).forEach((p) => { p.runs = 0; p.moved = false; p.tackled = false; });
 }
 
 /* ---------- numbers ---------- */
@@ -141,14 +141,16 @@ function shotOdds(G, p, t) {
   const keeper = keeperOf(G, 1 - t), d = goalDist(p, t), k = SHOT[Math.min(d, 7)];
   return clamp(k * (1 + (stat(G, p, 'shoot') - stat(G, keeper, 'keep') - 4) * 0.012) * (isFree(G, p) ? 0.8 : 1), 0.02, 0.95);
 }
-// Everyone can move at least 4 squares and the quickest 7. Whoever has the ball can go up to 5
+// One run is 2, 3 or 4 squares, depending on pace. The ball slows quick players down by one
 function speed(G, p) {
-  if (p.role === 'GK') return 3;
-  const base = clamp(Math.round(stat(G, p, 'pace') / 14), 4, 7);
-  return G.match.owner === p.id ? Math.min(5, base) : base;
+  if (p.role === 'GK') return 2;
+  const pace = stat(G, p, 'pace'), range = pace >= 86 ? 4 : pace >= 74 ? 3 : 2;
+  return G.match.owner === p.id ? Math.max(2, range - 1) : range;
 }
+// After his first run, a player with a defender next to him can't run on with the ball
+const isHeld = (G, p) => G.match.owner === p.id && p.runs > 0 && onPitch(G, 1 - teamOf(G, p)).some((q) => q.role !== 'GK' && !isOut(G, q) && dist(q, p) === 1);
 function reach(G, p) {
-  if (p.moved || isOut(G, p)) return [];
+  if (p.moved || isOut(G, p) || isHeld(G, p)) return [];
   const t = teamOf(G, p), seen = new Set([p.x + ',' + p.y]), out = [];
   // A player with the ball has to stop when he runs into a defender
   const stops = G.match.owner === p.id ? onPitch(G, 1 - t).filter((q) => !isOut(G, q) && q.role !== 'GK') : [];
@@ -171,7 +173,7 @@ function canTackle(G, p) {
 }
 
 /* ---------- actions ---------- */
-function doMove(G, p, x, y) { if (isFree(G, p)) G.match.free = null; p.x = x; p.y = y; p.moved = true; G.match.actions--; }
+function doMove(G, p, x, y) { if (isFree(G, p)) G.match.free = null; p.x = x; p.y = y; p.runs = (p.runs || 0) + 1; p.moved = p.runs >= RUNS; G.match.actions--; }
 function doPass(G, p, to, lob) {
   const m = G.match, t = teamOf(G, p), odds = lob ? lobOdds(G, p, to) : passBase(G, p, dist(p, to)) * marking(G, to, t);
   m.actions--; m.free = null; m.corner = false;
@@ -226,13 +228,13 @@ function cornerKick(G, t) {
   const placed = plan.map(([p]) => p);
   placed.forEach((p) => { p.x = -9; });
   for (const [p, c] of plan) { const there = at(G, c.x, c.y); if (there) { const taken = (q) => plan.some(([, k]) => k.x === q.x && k.y === q.y); Object.assign(there, freeSpot(G, there, (q) => !taken(q))); } Object.assign(p, c); }
-  onPitch(G, t).forEach((p) => { p.moved = false; });
+  onPitch(G, t).forEach((p) => { p.runs = 0; p.moved = false; });
   m.owner = taker.id; m.actions = m.total = 3; m.corner = true; m.corners = (m.corners || 0) + 1;
 }
 const penaltyTaker = (G, t) => onPitch(G, t).filter((p) => p.role !== 'GK').sort((a, b) => stat(G, b, 'shoot') - stat(G, a, 'shoot'))[0];
 
 function doSub(G, off, on, free) {
-  Object.assign(on, { on: true, x: off.x, y: off.y, role: off.role, slot: off.slot, moved: true, tackled: false, starter: false, mods: [], miss: -1 });
+  Object.assign(on, { on: true, x: off.x, y: off.y, role: off.role, slot: off.slot, runs: RUNS, moved: true, tackled: false, starter: false, mods: [], miss: -1 });
   Object.assign(off, { on: false, gone: true });
   const m = G.match, t = teamOf(G, on);
   if (m.owner === off.id) m.owner = on.id;
@@ -288,8 +290,8 @@ function drawEvent(G) {
   return e;
 }
 function injury(G, p, replacement) {
-  if (replacement) { doSub(G, p, replacement, true); replacement.moved = false; return `${replacement.name} comes on for ${p.name}.`; }
-  if (p.role === 'GK') { const kid = makeAcademy('GK', all(G).map((q) => q.name)); kid.temp = true; G.teams[teamOf(G, p)].squad.push(kid); doSub(G, p, kid, true); kid.moved = false; return `Academy keeper ${kid.name} comes on for ${p.name}.`; }
+  if (replacement) { doSub(G, p, replacement, true); replacement.moved = false; replacement.runs = 0; return `${replacement.name} comes on for ${p.name}.`; }
+  if (p.role === 'GK') { const kid = makeAcademy('GK', all(G).map((q) => q.name)); kid.temp = true; G.teams[teamOf(G, p)].squad.push(kid); doSub(G, p, kid, true); kid.moved = false; kid.runs = 0; return `Academy keeper ${kid.name} comes on for ${p.name}.`; }
   p.mods.push({ by: -20, until: 99 });
   return `${p.name} plays on, but he is struggling.`;
 }

@@ -15,6 +15,8 @@ const CLUBS = [
   ['PSV Eindhoven', 'PSV', 80, '#E1262D', '#FFFFFF'], ['Slavia Prague', 'SLA', 75, '#D6232B', '#FFFFFF'], ['AEK Athens', 'AEK', 74, '#F2C318', '#1B2233'],
   ['Feyenoord', 'FEY', 78, '#D9232E', '#1B2233'], ['Sabah', 'SAB', 66, '#2C7FC0', '#FFFFFF'], ['Slovan Bratislava', 'SLO', 67, '#4AA3DF', '#4AA3DF'],
 ];
+// What the tags say
+const TAGS = { BVB: 'DOR', PSG: 'PAR', PSV: 'EIN', LAS: 'LNZ', INT: 'MIL', YOU: '' };
 const club = (code) => CLUBS.findIndex((c) => c[1] === code), YOU = club('YOU'), GAMES = 8;
 // The real 2026/27 fixtures, home side first, with the real scores for the first six matchdays
 const SEASON = [
@@ -123,53 +125,88 @@ const ordinal = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', '
 
 /* ---------- opponents ---------- */
 const farApart = (a, b) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) > 130; };
-const token = (c1) => ({ shape: 'Round', pattern: 'Plain', icon: 'Ball', c1, c2: '#FFFFFF' });
-function clubTeam(i, kit) {
-  const [name, , strength, c1, c3] = CLUBS[i], main = [c1, '#FFFFFF', '#1B2233'].find((c) => farApart(c, kit.c1));
-  const used = G.teams[0].squad.map((p) => p.name), base = strength - 7, pool = shuffle(ACADEMY_NAMES.concat(CLUB_NAMES).filter((n) => !used.includes(n)));
-  const off = { GK: [-40, -12, -60, -60], DEF: [-5, -6, -34, 1], MID: [-5, 1, -5, -9], ATT: [1, -6, 1, -42] };
-  const squad = ['GK', 'DEF', 'DEF', 'DEF', 'DEF', 'MID', 'MID', 'MID', 'ATT', 'ATT', 'ATT', 'DEF', 'MID', 'ATT'].map((pos, n) => {
-    const r = clamp(base + rnd(9) - 4 - (n > 10 ? 5 : 0), 45, 94), s = off[pos].map((d) => clamp(r + d + rnd(7) - 3, 20, 97));
-    return makePlayer(pos, [pool[n], pos === 'GK' ? 1 : n + 1, r, ...s]);
-  });
-  return { name, bot: true, badge: token(c1), kit: { design: 'Plain', c1: main, c2: '#FFFFFF', c3: main === c1 ? c3 : main }, squad, money: 0, formation: '4 3 3', line: [] };
+const clubTag = (i) => ({ code: TAGS[CLUBS[i][1]] || CLUBS[i][1], c1: CLUBS[i][3] });
+const clubKit = (i) => ({ design: 'Plain', c1: CLUBS[i][3], c2: '#FFFFFF', c3: CLUBS[i][4] });
+// Squads stay the same all season, apart from the players you bought
+function squadsOf(cup) {
+  if (cup.squads) return cup.squads;
+  const mine = G.teams[0].squad.map((p) => p.name);
+  return (cup.squads = makeSquads().map((list) => list.filter((p) => !mine.includes(p.name))));
 }
-const CLUB_NAMES = ['Berg', 'Duarte', 'Keller', 'Novak', 'Lund', 'Ferro', 'Adler', 'Costa', 'Petrov', 'Baptiste', 'Weiss', 'Ortega', 'Janssen', 'Marino', 'Dahl', 'Kovac', 'Rossi', 'Vidal', 'Sato', 'Diallo', 'Moser', 'Brandt', 'Silva', 'Horvat', 'Laurent', 'Okafor', 'Toure', 'Nilsen'];
+function clubTeam(i, kit) {
+  const [name, , , c1, c3] = CLUBS[i], main = [c1, '#FFFFFF', '#1B2233'].find((c) => farApart(c, kit.c1)), squad = JSON.parse(JSON.stringify(squadsOf(G.cup)[i]));
+  // If you bought too many of them, youngsters step up
+  for (const [pos, n] of [['GK', 1], ['DEF', 5], ['MID', 4], ['ATT', 4]]) while (squad.filter((p) => p.pos === pos).length < n) squad.push(Object.assign(clubPlayer(i, pos, 30 + squad.length, pickOne(ACADEMY_NAMES.filter((x) => !squad.some((p) => p.name === x))), 70), { temp: true }));
+  const team = { name, bot: true, badge: clubTag(i), kit: { design: 'Plain', c1: main, c2: '#FFFFFF', c3: main === c1 ? c3 : main }, squad, money: 0, formation: '4 3 3', line: [] };
+  bestFormation(team);
+  // The best eleven plus three on the bench
+  const spare = squad.filter((p) => !team.line.includes(p.id) && p.pos !== 'GK').sort((a, b) => b.r - a.r), subs = ['DEF', 'MID', 'ATT'].map((pos) => spare.find((p) => p.pos === pos) || null).filter(Boolean);
+  team.squad = squad.filter((p) => team.line.includes(p.id) || subs.includes(p));
+  return team;
+}
+// You draft once, before the first game, and every player is bought from one of the other 35 clubs
+async function cupDraft() {
+  const D = G.draft, T = G.teams[0], squads = squadsOf(G.cup);
+  while (D.round < DRAFT.length) {
+    const kind = DRAFT[D.round];
+    if (!D.cards) {
+      const pos = kind === 'WILD' ? await wildcard(0) : kind, pool = shuffle(squads.flat().filter((p) => (kind === 'BENCH' ? p.pos !== 'GK' : p.pos === pos)));
+      // Three stars and two cheaper players each round
+      Object.assign(D, { pos, cards: shuffle([...pool.filter((p) => p.r >= 84).slice(0, 3), ...pool.filter((p) => p.r < 84 && p.r >= 74).slice(0, 2)]) });
+    }
+    save();
+    const p = await choose(0, D.cards, `Buy ${ROUND[kind === 'WILD' ? D.pos : kind]}`, `Round ${D.round + 1} of ${DRAFT.length}`, 'Buy');
+    const got = p || makeAcademy(kind === 'BENCH' ? pickOne(['DEF', 'MID', 'ATT']) : D.pos, T.squad.map((q) => q.name));
+    if (p) { T.money -= p.price; squads[p.club] = squads[p.club].filter((q) => q.name !== p.name); }
+    T.squad.push(got); D.round++; D.cards = null; save();
+  }
+  D.decks = null; bestFormation(T); G.stage = 'hub';
+}
 
 /* ---------- screens ---------- */
 const CUP_ART = (h) => `<svg width="${h}" height="${h}" viewBox="0 0 120 120" aria-hidden="true" style="flex:none"><circle cx="60" cy="60" r="57" fill="#2B2F86" stroke="#FFD23F" stroke-width="4"/><circle cx="60" cy="60" r="27" fill="none" stroke="#3F46B4" stroke-width="54" stroke-dasharray="14.137"/><path d="M36 34H20Q20 60 44 62M84 34H100Q100 60 76 62" fill="none" stroke="#FFD23F" stroke-width="6" stroke-linecap="round"/><path d="M34 26H86Q88 70 60 74Q32 70 34 26Z" fill="#FFD23F" stroke="#8A6400" stroke-width="2.500"/><path d="M42 32H52Q50 56 56 68Q42 60 42 32Z" fill="#FFF0B0"/><path d="M55 72H65V86H55Z" fill="#E0AE12"/><path d="M42 86H78V97H42Z" fill="#FFD23F" stroke="#8A6400" stroke-width="2.500"/></svg>`;
 const clubName = (i) => (i === YOU ? esc(G.teams[0].name) : esc(CLUBS[i][0]));
-const clubShirt = (i, w) => shirt('', i === YOU ? G.teams[0].kit : { design: 'Plain', c1: CLUBS[i][3], c2: '#fff', c3: '#fff' }, w);
+const mark = (i, h) => crest(i === YOU ? G.teams[0].badge : clubTag(i), h);
 const isMine = (k) => k.a === YOU || k.b === YOU;
 function tableHtml(cup) {
   const rows = table(cup), gd = (r) => { const n = r.gf - r.ga; return n > 0 ? '+' + n : n; };
-  const half = (list, from) => `<table class="league"><thead><tr><th></th><th></th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>${list.map((r, n) => { const at = from + n; return `<tr class="${r.i === YOU ? 'you ' : ''}${at <= 8 ? 'top' : at <= 24 ? 'mid' : 'low'}"><td class="at">${at}</td><td class="who"><span>${clubShirt(r.i, 30)}${clubName(r.i)}</span></td><td>${r.w + r.d + r.l}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${gd(r)}</td><td><b>${points(r)}</b></td></tr>`; }).join('')}</tbody></table>`;
+  const half = (list, from) => `<table class="league"><thead><tr><th></th><th></th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>${list.map((r, n) => { const at = from + n; return `<tr class="${r.i === YOU ? 'you ' : ''}${at <= 8 ? 'top' : at <= 24 ? 'mid' : 'low'}"><td class="at">${at}</td><td class="who"><span>${mark(r.i, 36)}${clubName(r.i)}</span></td><td>${r.w + r.d + r.l}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${gd(r)}</td><td><b>${points(r)}</b></td></tr>`; }).join('')}</tbody></table>`;
   return `<div class="row keys"><span class="key top">Top 8: round of 16</span><span class="key mid">9 to 24: knockout playoffs</span><span class="key low">25 to 36: out</span></div><div class="tables">${half(rows.slice(0, 18), 1)}${half(rows.slice(18), 19)}</div>`;
 }
 // Every round side by side, with the aggregate score in bold and the two legs beside it
 function bracketHtml(cup) {
   const rounds = [...cup.past, ...(cup.champion === null ? [cup.ko] : [])];
-  const side = (k, n) => { const i = [k.a, k.b][n], t = total(k)[n]; return `<div class="${k.win !== undefined && k.win !== i ? 'lost' : ''}">${i === undefined ? '' : clubShirt(i, 24)}<span>${i === undefined ? '' : clubName(i)}</span>${k.legs.length > 1 ? `<i>${k.legs.map((l) => l[n]).join(' ')}</i>` : ''}<b>${k.legs.length ? t : ''}</b></div>`; };
+  const side = (k, n) => { const i = [k.a, k.b][n], t = total(k)[n]; return `<div class="${k.win !== undefined && k.win !== i ? 'lost' : ''}">${i === undefined ? '' : mark(i, 31)}<span>${i === undefined ? '' : clubName(i)}</span>${k.legs.length > 1 ? `<i>${k.legs.map((l) => l[n]).join(' ')}</i>` : ''}<b>${k.legs.length ? t : ''}</b></div>`; };
   return `<div class="bracket">${ROUNDS.map((name, n) => {
     const r = rounds[n], list = r ? r.ties : Array(n ? 16 >> n : 8).fill({ legs: [] });
-    return `<section><h3>${name}</h3><div>${list.map((k) => `<div class="tie ${isMine(k) ? 'you' : ''}">${side(k, 0)}${side(k, 1)}${k.pens ? `<small>${clubName(k.win)} on penalties</small>` : k.extra ? '<small>After extra time</small>' : ''}</div>`).join('')}</div></section>`;
+    return `<section class="${n === 4 ? 'last' : ''}"><h3>${name}</h3><div>${n === 4 ? CUP_ART(150) : ''}${list.map((k) => `<div class="tie ${isMine(k) ? 'you' : ''}">${side(k, 0)}${side(k, 1)}${k.pens ? `<small>${clubName(k.win)} on penalties</small>` : k.extra ? '<small>After extra time</small>' : ''}</div>`).join('')}</div></section>`;
   }).join('')}</div>`;
 }
-const resultsHtml = (cup, d) => `<h2 style="font-size:40px;margin-bottom:16px">Matchday ${d} results</h2><div class="ties">${cup.results[d].map(([a, b, x, y]) => `<div class="tie small ${a === YOU || b === YOU ? 'you' : ''}"><span>${clubName(a)}</span><b class="big">${x} : ${y}</b><span>${clubName(b)}</span></div>`).join('')}</div>`;
+const resultsHtml = (cup, d) => `<h2 style="font-size:40px;margin-bottom:16px">Matchday ${d} results</h2><div class="ties">${cup.results[d].map(([a, b, x, y]) => `<div class="tie small ${a === YOU || b === YOU ? 'you' : ''}">${mark(a, 40)}<span>${clubName(a)}</span><b class="big">${x} : ${y}</b><span>${clubName(b)}</span>${mark(b, 40)}</div>`).join('')}</div>`;
 
+// The teams walk out: lights on, badges in, trophy on its stand
+async function walkout() {
+  const s = session, next = nextGame(G.cup), show = document.createElement('div');
+  show.className = 'walkout'; show.innerHTML = `<div class="cupback">${ART.stands}</div><i class="beam"></i><i class="beam two"></i>
+    <p>${esc(next.name)}</p><div class="row sides"><div class="from-left">${mark(YOU, 210)}<h2>${clubName(YOU)}</h2></div>${CUP_ART(230)}<div class="from-right">${mark(next.foe, 240)}<h2>${clubName(next.foe)}</h2></div></div>`;
+  stage.append(show); cheer(0.5);
+  await Promise.race([wait(3000), new Promise((done) => { show.onclick = done; })]);
+  if (s === session) show.remove();
+}
 async function cupHub() {
   const cup = G.cup;
   G.match = null; G.pens = null; G.fresh = false;
   G.teams[0].squad = G.teams[0].squad.filter((p) => !p.temp);
+  squadsOf(cup);
   let tab = cup.ko ? 'rounds' : 'table';
   for (;;) {
     save();
     const next = nextGame(cup), last = cup.day - 1, won = cup.champion === YOU;
     const tabs = [['table', 'Table'], ...(cup.results[last] ? [['results', 'Last results']] : []), ...(cup.ko ? [['rounds', 'Knockouts']] : [])];
-    const foe = next && CLUBS[next.foe], foeKit = next && { design: 'Plain', c1: foe[3], c2: '#fff', c3: foe[4] };
+    const foe = next && CLUBS[next.foe];
     const v = await ask(`<div class="cupback">${ART.stands}</div><div class="page cup hub">
       <div class="col hubside"><h1>Champions<br>League</h1>
-        ${next ? `<div class="sheet col nextup"><strong style="font-size:18px">${next.name}, ${next.where}</strong><div class="row" style="gap:14px;justify-content:center">${fig(120, 10, G.teams[0].kit)}<b class="big" style="font-size:40px">v</b>${fig(120, 9, foeKit)}</div><h2 style="font-size:38px">${esc(foe[0])}</h2><span class="mut">${next.leg === 2 ? `After the first leg: you ${next.before[0]}, them ${next.before[1]}` : `Strength ${foe[2]}${cup.ko ? '' : `, ${ordinal(table(cup).findIndex((r) => r.i === next.foe) + 1)} in the table`}`}</span></div>
+        ${next ? `<div class="sheet col nextup"><strong style="font-size:18px">${next.name}, ${next.where}</strong><div class="row" style="gap:14px;justify-content:center">${mark(YOU, 104)}<b class="big" style="font-size:40px">v</b>${mark(next.foe, 120)}</div><h2 style="font-size:38px">${esc(foe[0])}</h2><span class="mut">${next.leg === 2 ? `After the first leg: you ${next.before[0]}, them ${next.before[1]}` : `Strength ${foe[2]}${cup.ko ? '' : `, ${ordinal(table(cup).findIndex((r) => r.i === next.foe) + 1)} in the table`}`}</span></div>
           <button class="play sun" data-v="play">Play match</button>` : `<div class="sheet col nextup">${CUP_ART(130)}<h2 style="font-size:40px">${won ? 'You are the champions!' : clubName(cup.champion) + ' are champions'}</h2><span class="mut">${won ? 'Nobody saw that coming.' : esc(cup.out || '')}</span></div>`}
         <p style="font-size:18px">You ${cup.ko ? 'finished' : 'are'} <strong>${ordinal(place(cup))}</strong> with <strong>${points(cup.rows[YOU])} points</strong>.</p>
         <div class="row" style="margin-top:auto"><button class="ghost grow" data-v="menu">Main menu</button><button class="ghost grow" data-v="again">Start again</button></div></div>
@@ -177,7 +214,7 @@ async function cupHub() {
     if (v.startsWith('tab:')) tab = v.slice(4);
     if (v === 'menu') return goHome();
     if (v === 'again' && (await askOver('<div class="box"><h2>Start again?</h2><p>This ends your current run.</p><div class="row"><button class="gold" data-v="yes">Start again</button><button class="ghost" data-v="no">Keep playing</button></div></div>')) === 'yes') { store(CUP_SAVE, null); return goHome(); }
-    if (v === 'play') { G.teams[1] = clubTeam(next.foe, G.teams[0].kit); bestFormation(G.teams[1]); paintTeams(G.teams); G.stage = 'lineup'; return; }
+    if (v === 'play') { G.teams[1] = clubTeam(next.foe, G.teams[0].kit);  paintTeams(G.teams); G.stage = 'lineup'; return; }
   }
 }
 // Match settings: shorter games with no goal limit, and extra time when a tie has to be settled
@@ -191,14 +228,14 @@ async function cupResult() {
   if (won) cheer();
   const line = champ ? 'You have won the Champions League!' : knockout ? (!m.decides ? lead : won ? `You are through to the ${ROUNDS[cup.ko.round].toLowerCase()}` : cup.out) : cup.ko ? (cup.out || (at <= 8 ? `${ordinal(at)}! Straight into the round of 16` : `${ordinal(at)}, so you go into the knockout playoffs`)) : `You were ${ordinal(was)}. Now you are ${ordinal(at)}`;
   const head = champ ? 'Champions!' : m.decides ? (won ? 'You are through!' : 'Knocked out') : won ? 'You win!' : x === y ? 'A draw' : 'Beaten';
-  const asked = ask(`<div class="cupback">${ART.stands}</div><div class="page cup endcard" id="party">${champ ? CUP_ART(280) : `<div class="row" style="gap:40px">${fig(200, 10, G.teams[0].kit)}<div class="big score">${x} : ${y}</div>${fig(200, 9, G.teams[1].kit)}</div>`}<h1>${head}</h1><p style="font-size:24px">${next.leg === 2 ? `${p} : ${q} over the two legs${m.over ? ' after extra time' : ''}. ` : m.over ? 'After extra time. ' : ''}${pens ? `${pens[0]} : ${pens[1]} on penalties. ` : ''}${esc(line)}</p><p style="font-size:18px">${esc(next.name)} against ${esc(G.teams[1].name)}, ${next.where}</p><button class="play sun" style="width:420px" data-v="ok">${champ ? 'Lift the cup' : knockout ? 'See the bracket' : 'See the table'}</button></div>`);
+  const asked = ask(`<div class="cupback">${ART.stands}</div><div class="page cup endcard" id="party">${champ ? CUP_ART(280) : `<div class="row" style="gap:40px">${mark(YOU, 190)}<div class="big score">${x} : ${y}</div>${mark(next.foe, 220)}</div>`}<h1>${head}</h1><p style="font-size:24px">${next.leg === 2 ? `${p} : ${q} over the two legs${m.over ? ' after extra time' : ''}. ` : m.over ? 'After extra time. ' : ''}${pens ? `${pens[0]} : ${pens[1]} on penalties. ` : ''}${esc(line)}</p><p style="font-size:18px">${esc(next.name)} against ${esc(G.teams[1].name)}, ${next.where}</p><button class="play sun" style="width:420px" data-v="ok">${champ ? 'Lift the cup' : knockout ? 'See the bracket' : 'See the table'}</button></div>`);
   if (won && (m.decides || !knockout)) confetti(document.getElementById('party'), [G.teams[0].kit.c1, '#FFD23F', '#fff']);
   await asked;
 }
 async function cupStart() {
   const saved = loadCup();
   if (saved) { G = saved; G.night = prefs.night; return true; }
-  const v = await askOver(`<div class="box"><h2>Champions League</h2><p style="max-width:720px;font-size:18px">36 clubs play 8 league games each. The top 8 go to the round of 16, and 9th to 24th meet in the playoffs. Ties are over two legs, then one final. You take the place of Bodø/Glimt, and keep the squad you draft.</p>
+  const v = await askOver(`<div class="box"><h2>Champions League</h2><p style="max-width:720px;font-size:18px">36 clubs play 8 league games each. The top 8 go to the round of 16, and 9th to 24th meet in the playoffs. Ties are over two legs, then one final. You take the place of Bodø/Glimt, and buy your squad from the other clubs once, before the first game.</p>
     <div class="row starts"><button class="start" data-v="full"><strong class="big">Full season</strong>All 8 real fixtures, starting from zero points.</button><button class="start" data-v="now"><strong class="big">Take over now</strong>The real table after 6 games. You are ${ordinal(place(newCup(true)))} with 7 points and 2 games to save the season.</button></div><button class="ghost" data-v="back">Back</button></div>`);
   return v === 'back' ? false : v;
 }

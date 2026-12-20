@@ -38,7 +38,7 @@ const NET = (id, style) => `<svg class="abs" id="${id}" width="1440" height="900
 function concede(fp, keeper, kit, target) {
   const s = session, spot = { x: 720 - (target.x - 720) * 0.58, y: 285 + (target.y - 220) * 0.32 }, cut = document.createElement('div'), start = performance.now(), dive = spot.x > 720 ? 1 : -1;
   cut.className = 'abs'; cut.style.cssText = 'inset:0;overflow:hidden';
-  cut.innerHTML = `<div class="abs" id="far" style="inset:0;transform-origin:720px 480px">${ART.stands}${ART.field}<div class="abs" style="left:622px;top:292px;transform:translate(${dive * 60}px,10px) rotate(${dive * 35}deg);transform-origin:50% 90%">${fig(196, keeper.num, kit, true)}</div><div class="abs" id="inball" style="left:666px;top:426px">${ballSvg(108)}</div>${NET('net', '')}</div>`;
+  cut.innerHTML = `<div class="abs" id="far" style="inset:0;transform-origin:720px 480px">${ART.stands}${ART.field}${NET('net', '')}<div class="abs" style="left:622px;top:292px;transform:translate(${dive * 60}px,10px) rotate(${dive * 35}deg);transform-origin:50% 90%">${fig(196, keeper.num, kit, true)}</div><div class="abs" id="inball" style="left:666px;top:426px">${ballSvg(108)}</div></div>`;
   fp.insertBefore(cut, fp.querySelector('.tag'));
   (function tick(now) {
     if (s !== session || !cut.isConnected) return;
@@ -54,7 +54,7 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
   // The wall stands between the ball and one side of the goal, so you have to bend it or go over
   const wallX = wall ? 720 + (Math.random() < 0.5 ? -1 : 1) * 70 : 0, W = wall ? { l: wallX - 170, r: wallX + 170, t: 452, b: 622 } : null;
   const how = still ? (wall ? 'Flick the ball around the wall or over it' : 'Hold the ball and sway to shift the keeper, then flick') : 'Hold the ball, shuffle it one way, then flick it at goal';
-  stage.innerHTML = `<div class="fp" id="fp"><div class="world" id="world">${ART.stands}${ART.field}<div class="abs" id="keeper" style="left:622px;top:292px">${fig(196, keeper.num, rivalKit, true)}</div></div>
+  stage.innerHTML = `<div class="fp" id="fp"><div class="world" id="world">${ART.stands}${ART.field}${NET('net', 'display:none')}<div class="abs" id="keeper" style="left:622px;top:292px">${fig(196, keeper.num, rivalKit, true)}</div></div>
     ${wall ? `<div class="abs" style="left:${W.l - 6}px;top:${W.t - 8}px;display:flex">${[4, 6, 3, 5].map((n) => `<span style="width:88px;display:flex;justify-content:center">${fig(182, n, rivalKit)}</span>`).join('')}</div>` : ''}
     <div id="rival" style="left:100px;top:420px;transform-origin:50% 90%" class="abs run">${rival ? fig(250, rival.num, rivalKit) : ''}</div>
     <svg class="abs" width="1440" height="900" style="left:0;top:0;pointer-events:none" aria-hidden="true"><path id="trace" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/></svg>
@@ -62,7 +62,6 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
     <svg class="abs" id="foot" width="180" height="280" style="left:790px;top:740px;transform:rotate(8deg);transition:transform .16s ease-out" aria-hidden="true">${boot}</svg></div>
     <div class="abs" id="shade" style="left:666px;top:781px;width:108px;height:30px;border-radius:50%;background:#04101F;opacity:.35;pointer-events:none"></div>
     <button class="abs" id="kickball" aria-label="Ball. Hold it and drag to shoot. With a keyboard, press A or D to sway, aim with the arrow keys and press Enter" style="left:666px;top:742px;width:108px;height:108px;border-radius:50%;touch-action:none;cursor:grab">${ballSvg(108)}</button>
-    ${NET('net', 'display:none')}
     ${tag('left', esc(shooter.name), 'Shooting', shoot, 'var(--hot)')}${tag('right', esc(keeper.name), 'Keeping', keep, 'var(--cool)')}
     <div id="msg">${head(title, how)}</div></div>`;
   fillCrests();
@@ -178,7 +177,7 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
       if (fly.result !== 'wall') $('keeper').style.transform = `translate(${from + (fly.diveX - from) * glide}px,${fly.diveY * glide - Math.sin(Math.PI * g) * 26}px) rotate(${fly.tilt * glide}deg)`;
       if (k === 1 && phase === 'fly') finish(fly.result);
     }
-    $('world').style.transform = $('net').style.transform = `translateX(${pan}px) scale(${S * zoom})`;
+    $('world').style.transform = `translateX(${pan}px) scale(${S * zoom})`;
     requestAnimationFrame(tick);
   }
   ball.focus({ preventScroll: true });

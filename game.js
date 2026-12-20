@@ -11,7 +11,7 @@ const hex = (i) => COLOURS[i][1];
 
 const RULES = `<div class="box" style="max-width:1120px"><h2>How to play</h2><div class="rules">
   <div><h3>Draft</h3>Each round shows 5 players. You both pick in secret. Pick the same one and it goes to a bidding war. Mystery players are free, with random stats.</div>
-  <div><h3>Your turn</h3>You get 5 actions. Each player can move once a turn. Most can go 4 to 7 squares, or up to 5 with the ball. You have to stop when you dribble up to a defender.</div>
+  <div><h3>Your turn</h3>You get 5 actions. Tap a player to see the squares around him that he can reach: 2, 3 or 4 depending on his pace, one fewer for quick players with the ball. He can run up to 3 times a turn. With the ball, once a defender is next to him he has to pass or shoot.</div>
   <div><h3>Passing</h3>6 squares is about 70%. Opponents in the way can cut it out. A long ball goes over them, but is harder to land. A missed pass goes to whoever is closest.</div>
   <div><h3>Tackling</h3>Stand next to the player with the ball. You both roll 1 to 100 and add your stat, and the higher total wins. A bad miss is a foul.</div>
   <div><h3>Shooting</h3>Hold the ball and shuffle it to shift the keeper, then flick it the other way. Quick flicks are harder to save, and curved ones bend.</div>
@@ -26,7 +26,7 @@ function goHome() { startScreen(); return new Promise(() => {}); }
 
 /* ---------- start ---------- */
 async function startScreen() {
-  session++; G = null;
+  session++; G = null; root.classList.remove('cl');
   const kits = [{ c1: '#E14A1F', c2: '#FFFFFF', c3: '#FFFFFF', design: 'Sleeves' }, { c1: '#2350C8', c2: '#5DB7E8', c3: '#FFFFFF', design: 'Plain' }];
   const badges = [{ shape: 'Classic', pattern: 'Stripes', icon: 'Wave', c1: '#E14A1F', c2: '#FFFFFF' }, { shape: 'Hexagon', pattern: 'Halves', icon: 'Bolt', c1: '#2350C8', c2: '#5DB7E8' }];
   for (;;) {
@@ -131,7 +131,7 @@ const POS_COLOUR = { GK: '#D99A00', DEF: '#2350C8', MID: '#1B7F45', ATT: '#D2330
 const plainKit = (pos) => ({ c1: POS_COLOUR[pos], c2: '#fff', c3: '#fff', design: 'Plain' });
 function card(p, { v, on, off, kit = plainKit(p.pos) } = {}) {
   const tagName = v ? 'button' : 'div', attrs = v ? `data-v="${v}" aria-pressed="${!!on}" ${off ? 'disabled' : ''}` : '';
-  return `<${tagName} class="pcard ${p.pos} ${on ? 'on' : ''}" ${attrs}><span class="top">${POS[p.pos]}<b>${p.r}</b></span><span style="align-self:center">${shirt(p.num, kit, 150)}</span><span class="name" style="${p.name.length > 10 ? 'font-size:30px' : ''}">${esc(p.name)}</span><span class="stats">${statHtml(statList(p))}</span><span class="price">${p.academy ? (p.wonder ? 'Wonderkid!' : 'Academy') : euro(p.price)}</span></${tagName}>`;
+  return `<${tagName} class="pcard ${p.pos} ${on ? 'on' : ''}" ${attrs}><span class="top">${POS[p.pos]}<b>${p.r}</b></span><span class="pic" style="align-self:center">${shirt(p.num, G?.cup && p.club !== undefined ? clubKit(p.club) : kit, 150)}${G?.cup && p.club !== undefined ? crest(clubTag(p.club), 62) : ''}</span><span class="name" style="${p.name.length > 10 ? 'font-size:30px' : ''}">${esc(p.name)}</span>${G?.cup && p.club !== undefined ? `<span class="from">${esc(CLUBS[p.club][0])}</span>` : ''}<span class="stats">${statHtml(statList(p))}</span><span class="price">${p.academy ? (p.wonder ? 'Wonderkid!' : 'Academy') : euro(p.price)}</span></${tagName}>`;
 }
 const mystery = (on) => `<button class="pcard ACA ${on ? 'on' : ''}" data-v="mystery" aria-pressed="${!!on}"><span class="top">Academy<b>?</b></span><span class="grow big" style="align-self:center;display:flex;align-items:center;font-size:170px;color:#5B3191" aria-hidden="true">?</span><span class="name">Mystery</span><span style="padding:4px 18px 12px;font-size:15px" class="mut">Random stats</span><span class="price">Free</span></button>`;
 const purse = (t, right) => { const T = G.teams[t], txt = `<div class="purse" style="text-align:${right ? 'right' : 'left'}">${esc(T.name)}<b>${euro(T.money)}</b></div>`; return `<div class="row" style="width:400px;gap:16px;justify-content:${right ? 'flex-end' : 'flex-start'}">${right ? txt + crest(T.badge, 72) : crest(T.badge, 72) + txt}</div>`; };
@@ -140,7 +140,7 @@ const quit = '<button class="corner" data-v="menu">Menu</button>';
 
 function draftScreen(t, cards, sel, title, sub, button) {
   const T = G.teams[t], have = [...Array(14)].map((_, i) => (T.squad[i] ? `<div>${fig(58, T.squad[i].num, T.kit, T.squad[i].pos === 'GK')}${esc(T.squad[i].name)}</div>` : `<div>${ghost}</div>`)).join('');
-  return `<div class="page draft" data-scroll="draft"><div class="row" style="justify-content:space-between">${purse(0)}<div style="text-align:center"><h1>${title}</h1><p class="mut" style="font-size:17px">${sub}</p></div>${purse(1, true)}</div>
+  return `<div class="page draft" data-scroll="draft"><div class="row" style="justify-content:space-between">${purse(0)}<div style="text-align:center"><h1>${title}</h1><p class="mut" style="font-size:17px">${sub}</p></div>${G.cup ? '<div class="purse" style="width:400px;text-align:right">Buying from<b>35 clubs</b></div>' : purse(1, true)}</div>
     <div class="row cards" style="justify-content:center;gap:28px">${cards.map((c) => card(c, { v: c.id, on: sel === c.id, off: c.price > T.money })).join('')}${mystery(sel === 'mystery')}</div>
     <div class="row" style="justify-content:center"><button class="ghost" data-v="menu">Save and quit</button><button class="gold" style="min-width:320px" data-v="lock" ${sel ? '' : 'disabled'}>${button(sel)}</button></div>
     <div class="squad" aria-label="${esc(T.name)} squad">${have}</div></div>`;
@@ -302,7 +302,7 @@ function panel(p, o) {
     const list = (p.role === 'GK' ? [['Keeping', 'keep'], ['Passing', 'pass'], ['Pace', 'pace']] : [['Pace', 'pace'], ['Passing', 'pass'], ['Shooting', 'shoot'], ['Defending', 'def']]).map(([l, k]) => { const v = stat(G, p, k); return `<span class="stat"><b style="font-size:28px;color:${v > p[k] ? '#1E9E4A' : v < p[k] ? 'var(--hot)' : 'inherit'}">${v}</b>${l}</span>`; }).join('');
     const has = p === o, act = (mode, label, hint, ok) => `<button class="act ${ui.mode === mode ? 'on' : ''}" data-a="${mode}" aria-pressed="${ui.mode === mode}" ${ok && n > 0 ? '' : 'disabled'}>${label}<small>${hint}</small></button>`, out = isOut(G, p);
     body = `<div><div class="row" style="justify-content:space-between"><h2 style="font-size:${p.name.length > 9 ? 32 : 42}px">${esc(p.name)}</h2><b class="big" style="font-size:42px;color:var(--hot)">${p.r}</b></div><span class="mut">${POS[p.role]}${p.role !== p.pos ? ', out of position' : ''}</span></div><div class="row" style="justify-content:space-between;gap:4px">${list}</div>
-      <div class="col" style="gap:8px">${out ? '<p>He is out for this turn.</p>' : ''}${act('move', 'Move', p.moved ? 'Moved' : `${speed(G, p)} squares`, !p.moved && !out)}${has ? act('pass', 'Pass', 'Along the ground', !out) + act('lob', 'Long ball', 'Over the top', !out) + act('shoot', isFree(G, p) ? 'Free kick' : 'Shoot', `${goalDist(p, me())} squares out`, !out && p.role !== 'GK') : act('tackle', 'Tackle', p.tackled ? 'Tried' : '', canTackle(G, p))}${act('sub', 'Sub', `${m.subs[me()]} left`, m.subs[me()] > 0 && bench(G, me()).length && p.role !== 'GK')}</div>`;
+      <div class="col" style="gap:8px">${out ? '<p>He is out for this turn.</p>' : ''}${act('move', 'Move', p.moved ? 'No runs left' : isHeld(G, p) ? 'Marked' : `${speed(G, p)} squares, ${RUNS - (p.runs || 0)} left`, !p.moved && !out && !isHeld(G, p))}${has ? act('pass', 'Pass', 'Along the ground', !out) + act('lob', 'Long ball', 'Over the top', !out) + act('shoot', isFree(G, p) ? 'Free kick' : 'Shoot', `${goalDist(p, me())} squares out`, !out && p.role !== 'GK') : act('tackle', 'Tackle', p.tackled ? 'Tried' : '', canTackle(G, p))}${act('sub', 'Sub', `${m.subs[me()]} left`, m.subs[me()] > 0 && bench(G, me()).length && p.role !== 'GK')}</div>`;
     if (ui.mode === 'shoot') body += `<div class="col" style="gap:8px"><div class="row" style="justify-content:space-between"><span><strong>${isFree(G, p) ? 'Over the wall' : 'Shot on goal'}</strong><br><span class="mut">With a good shot</span></span><b class="big" style="font-size:46px;color:var(--hot)">${pct(shotOdds(G, p, me()))}</b></div><button class="gold" data-a="fire">Take the shot</button></div>`;
     if (ui.mode === 'pass') body += '<p class="mut">Choose a teammate.</p>';
     if (ui.mode === 'lob') body += `<p class="mut">Choose a teammate at least ${LOB_MIN} squares away. Opponents next to him make it harder.</p>`;
@@ -329,7 +329,10 @@ function humanTurn() {
     const after = async (r) => {
       if (r) note = r.text;
       const o = byId(G, m.owner);
-      if (m.actions > 0) { if (teamOf(G, o) === t) select(o); else if (ui.sel && byId(G, ui.sel).on) { const p = byId(G, ui.sel); if (canTackle(G, p)) select(p); else ui.mode = 'move'; } }
+      const last = ui.sel && byId(G, ui.sel);
+      // After a run the same player stays selected, so he can go again
+      if (!r && m.actions > 0 && last?.on && !last.moved) select(last);
+      else if (m.actions > 0) { if (teamOf(G, o) === t) select(o); else if (ui.sel && byId(G, ui.sel).on) { const p = byId(G, ui.sel); if (canTackle(G, p)) select(p); else ui.mode = 'move'; } }
       sync(); save();
       if (r?.foul) { await wait(900); return leave({ foul: r }); }
       if (m.actions <= 0) { await wait(700); leave(); }
@@ -476,6 +479,7 @@ async function showEvent() {
 async function match() {
   const m = G.match;
   matchScreen();
+  if (G.fresh && G.cup) { await walkout(); matchScreen(); }
   if (G.fresh) { G.fresh = false; await toast('Kick off', `${G.teams[m.first].name} start with the ball`, 1600); }
   if (G.pendingEvent) { await showEvent(); G.pendingEvent = false; matchScreen(); }
   for (;;) {
@@ -487,7 +491,7 @@ async function match() {
       const { foul, foe } = shooter.foul, t = teamOf(G, byId(G, foe));
       if (foul === 'pen') {
         // If it goes in, the team that gave it away kicks off with what is left of its turn
-        if ((await penalty(t)) && !wonEarly(m)) { m.actions = m.total = 3; onPitch(G, me()).forEach((p) => { p.moved = p.tackled = false; }); continue; }
+        if ((await penalty(t)) && !wonEarly(m)) { m.actions = m.total = 3; onPitch(G, me()).forEach((p) => { p.runs = 0; p.moved = p.tackled = false; }); continue; }
       } else { matchScreen(); await toast('Free kick', `${byId(G, foe).name}, ${goalDist(byId(G, foe), t)} squares out`, 1500); }
     } else if (shooter) { await matchShot(shooter); if (m.actions > 0) continue; }
     const next = endTurn(G);
@@ -540,7 +544,8 @@ async function result() {
 async function run() {
   session++;
   const s = session; setNight(G.night); paintTeams(G.teams);
-  const steps = { draft, hub: cupHub, lineup, match, pens: shootout };
+  root.classList.toggle('cl', !!G.cup);
+  const steps = { draft: G.cup ? cupDraft : draft, hub: cupHub, lineup, match, pens: shootout };
   if (G.cup) steps.result = cupResult;
   while (s === session && steps[G.stage]) { await steps[G.stage](); save(); }
   if (s === session) await result();

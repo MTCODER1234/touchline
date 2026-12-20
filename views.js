@@ -25,7 +25,10 @@ new MutationObserver(fit).observe(stage, { childList: true });
 addEventListener('resize', fit); fit();
 
 /* ---------- badges and kits ---------- */
+// Clubs in the Champions League get a plain name tag with three letters, the same for all of them
+const tagArt = (b) => `<rect x="0" y="22" width="100" height="76" rx="13" fill="${b.c1}" stroke="${lightness(b.c1) < 70 ? '#AFC0E4' : '#10223F'}" stroke-width="5"/><text x="50" y="78" text-anchor="middle" font-family="Saira Extra Condensed, Arial Narrow, sans-serif" font-weight="800" font-size="51" fill="${pale(b.c1) ? '#10223F' : '#fff'}">${b.code}</text>`;
 function crestInner(b) {
+  if (b.code) return tagArt(b);
   const id = 'c' + ++uid, shape = SHAPES[b.shape];
   return `<defs><clipPath id="${id}"><path d="${shape}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="100" height="120" fill="${b.c1}"/><path d="${PATTERNS[b.pattern]}" fill="${b.c2}"/></g><path d="${shape}" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round"/><path d="${shape}" fill="none" stroke="#10223F" stroke-width="4.5" stroke-linejoin="round"/><circle cx="50" cy="58" r="26" fill="#fff" stroke="#10223F" stroke-width="3"/><path d="${ICONS[b.icon]}" transform="translate(50 58)" fill="#10223F" fill-rule="evenodd"/>`;
 }

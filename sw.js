@@ -1,7 +1,7 @@
 // Saves every file on the first visit. Online you always get the latest version,
 // and with no connection (or a very slow one) the saved copy is used instead.
 const CACHE = 'touchline';
-const FILES = ['./', 'index.html', 'style.css', 'manifest.json', 'art.js', 'players.js', 'rules.js', 'views.js', 'shots.js', 'pwa.js', 'cup.js', 'game.js',
+const FILES = ['./', 'index.html', 'style.css', 'manifest.json', 'art.js', 'players.js', 'rules.js', 'views.js', 'shots.js', 'pwa.js', 'cup.js', 'squads.js', 'game.js',
   'saira.woff2', 'saira-condensed-700.woff2', 'saira-condensed-800.woff2', 'icon-192.png', 'icon-512.png', 'crowd.mp3', 'cheer.mp3'];
 
 self.addEventListener('install', (e) => {
