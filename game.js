@@ -12,7 +12,7 @@ const hex = (i) => COLOURS[i][1];
 const RULES = `<div class="box" style="max-width:1120px"><h2>How to play</h2><div class="rules">
   <div><h3>Draft</h3>Each round shows 5 players. You both pick in secret. Pick the same one and it goes to a bidding war. Mystery players are free, with random stats.</div>
   <div><h3>Your turn</h3>You get 5 actions. Tap a player to see the squares around him that he can reach: 2, 3 or 4 depending on his pace, one fewer for quick players with the ball. He can run up to 3 times a turn. With the ball, once a defender is next to him he has to pass or shoot.</div>
-  <div><h3>Passing</h3>6 squares is about 70%. Opponents in the way can cut it out. A long ball goes over them, but is harder to land. A missed pass goes to whoever is closest.</div>
+  <div><h3>Passing</h3>6 squares is about 70%. Opponents in the way can cut it out. A long ball goes over them, but is harder to land. Keepers are best at it: 85% up to the halfway line. A corner into the box is 65%. A missed pass goes to whoever is closest.</div>
   <div><h3>Tackling</h3>Stand next to the player with the ball. You both roll 1 to 100 and add your stat, and the higher total wins. A bad miss is a foul.</div>
   <div><h3>Shooting</h3>Hold the ball and shuffle it to shift the keeper, then flick it the other way. Quick flicks are harder to save, and curved ones bend.</div>
   <div><h3>In goal</h3>When the bot shoots, move your gloves to the ball. He may lean the wrong way on purpose.</div>

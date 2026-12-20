@@ -127,6 +127,9 @@ const LOB_MIN = 3;
 function lobOdds(G, p, to) {
   const t = teamOf(G, p), crowd = onPitch(G, 1 - t).filter((q) => dist(q, to) === 1).length;
   let c = 94 - (7 + (90 - stat(G, p, 'pass')) / 12) * (dist(p, to) - 1) - crowd * 9 + (G.match.corner ? 12 : 0);
+  // A corner into the box is 65%. A keeper's long ball is 85% up to halfway, then drops 7% a square, and each marker costs him 5%
+  if (G.match.corner && inBox(to, t)) c = 65;
+  else if (p.role === 'GK') c = 85 - Math.max(0, t ? 8 - to.x : to.x - 8) * 7 - crowd * 5;
   if (G.match.rainUntil >= G.match.turn) c -= 10;
   return clamp(c, 5, 95) / 100;
 }
