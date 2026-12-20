@@ -123,11 +123,10 @@ const ordinal = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', '
 
 /* ---------- opponents ---------- */
 const farApart = (a, b) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) > 130; };
-// Every club gets a made up crest in its own colours, built from the same parts as yours
-const CREST = { shapes: ['Pointed', 'Hexagon', 'Classic'], patterns: ['Halves', 'Sash', 'Hoops', 'Plain'], icons: Object.keys(ICONS).filter((k) => k !== 'Star' && k !== 'Crown') };
+// Every club gets a made up crest in its own colours. Emblems are dealt out in order and don't stand for anything
 function clubTag(i) {
-  const [, , , c1, c3] = CLUBS[i], second = [c3, '#FFFFFF', '#1B2233'].find((c) => farApart(c, c1)), n = i * 7 + 3;
-  return { shape: CREST.shapes[n % 3], pattern: CREST.patterns[(n >> 1) % 4], icon: CREST.icons[(i * 5 + 1) % CREST.icons.length], c1, c2: second };
+  const [, , , c1, c3] = CLUBS[i], second = [c3, '#FFFFFF', '#1B2233'].find((c) => farApart(c, c1)), names = Object.keys(EMBLEMS);
+  return { shape: (i * 2 + 1) % CLUB_SHAPES.length, field: (i + Math.floor(i / 6)) % CLUB_FIELDS.length, emblem: names[(i * 5 + Math.floor(i / 12)) % names.length], c1, c2: second };
 }
 const clubKit = (i) => ({ design: 'Plain', c1: CLUBS[i][3], c2: '#FFFFFF', c3: CLUBS[i][4] });
 // Squads stay the same all season, apart from the players you bought
@@ -188,11 +187,11 @@ function bracketHtml(cup) {
 const fixturesHtml = (d) => `<h2 style="font-size:40px;margin-bottom:16px">Matchday ${d} fixtures</h2><div class="ties">${SEASON[d - 1].map(([a, b]) => `<div class="tie small ${a === YOU || b === YOU ? 'you' : ''}">${mark(a, 40)}<span>${clubName(a)}</span><b class="big">v</b><span>${clubName(b)}</span>${mark(b, 40)}</div>`).join('')}</div>`;
 const resultsHtml = (cup, d) => `<h2 style="font-size:40px;margin-bottom:16px">Matchday ${d} results</h2><div class="ties">${cup.results[d].map(([a, b, x, y]) => `<div class="tie small ${a === YOU || b === YOU ? 'you' : ''}">${mark(a, 40)}<span>${clubName(a)}</span><b class="big">${x} : ${y}</b><span>${clubName(b)}</span>${mark(b, 40)}</div>`).join('')}</div>`;
 
-// The teams walk out: lights on, badges in, trophy on its stand
+// The teams walk out: lights on, badges in
 async function walkout() {
   const s = session, next = nextGame(G.cup), show = document.createElement('div');
   show.className = 'walkout'; show.innerHTML = `<div class="cupback">${ART.stands}</div><i class="beam"></i><i class="beam two"></i>
-    <p>${esc(next.name)}</p><div class="row sides"><div class="from-left">${mark(YOU, 210)}<h2>${clubName(YOU)}</h2></div>${CUP_ART(230)}<div class="from-right">${mark(next.foe, 240)}<h2>${clubName(next.foe)}</h2></div></div>`;
+    <p>${esc(next.name)}<small>Champions League${next.where ? ', ' + next.where : ''}</small></p><div class="row sides"><div class="from-left">${mark(YOU, 250)}<h2>${clubName(YOU)}</h2></div><b class="big versus">v</b><div class="from-right">${mark(next.foe, 250)}<h2>${clubName(next.foe)}</h2></div></div>`;
   stage.append(show); cheer(0.5);
   await Promise.race([wait(3000), new Promise((done) => { show.onclick = done; })]);
   if (s === session) show.remove();

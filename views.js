@@ -27,7 +27,29 @@ addEventListener('resize', fit); fit();
 /* ---------- badges and kits ---------- */
 // Clubs in the Champions League get a plain name tag with three letters, the same for all of them
 const tagArt = (b) => `<rect x="0" y="22" width="100" height="76" rx="13" fill="${b.c1}" stroke="${lightness(b.c1) < 70 ? '#AFC0E4' : '#10223F'}" stroke-width="5"/><text x="50" y="78" text-anchor="middle" font-family="Saira Extra Condensed, Arial Narrow, sans-serif" font-weight="800" font-size="51" fill="${pale(b.c1) ? '#10223F' : '#fff'}">${b.code}</text>`;
+// Made up club crests: a shield in two colours with one bold emblem on it
+const CLUB_SHAPES = ['M50 4Q70 14 94 14V62Q94 96 50 117Q6 96 6 62V14Q30 14 50 4Z', 'M10 10H90L95 24V66Q92 92 50 117Q8 92 5 66V24Z', 'M6 10Q28 18 50 6Q72 18 94 10V70Q90 100 50 116Q10 100 6 70Z', 'M50 5L92 20V72L50 116L8 72V20Z', 'M8 8H92V80Q92 104 50 116Q8 104 8 80Z'];
+const CLUB_FIELDS = ['M0 0H100V30H0Z', 'M0 88L50 66L100 88V120H0Z', 'M0 0H100V120H0ZM50 22A38 38 0 1 0 50.1 22Z', 'M0 0H50V60H0ZM50 60H100V120H50Z', 'M0 84Q12 76 25 84T50 84T75 84T100 84V120H0Z', 'M0 0H16V120H0ZM84 0H100V120H84Z'];
+const EMBLEMS = {
+  Anchor: 'M-4 -13H-13V-19H-4V-21A7 7 0 1 1 4 -21V-19H13V-13H4V17Q13 15 16 7L10 8L19 -4L26 10L21 8Q16 26 0 28Q-16 26 -21 8L-26 10L-19 -4L-10 8L-16 7Q-13 15 -4 17Z',
+  Leaf: 'M0 -28Q24 -10 18 8Q13 19 3 19V29H-3V19Q-13 19 -18 8Q-24 -10 0 -28ZM-2 -12V14H2V-12Z',
+  Sun: 'M0 -28L6 -16L19 -20L16 -7L28 0L16 7L19 20L6 16L0 28L-6 16L-19 20L-16 7L-28 0L-16 -7L-19 -20L-6 -16ZM0 -9A9 9 0 1 0 .1 -9Z',
+  Flame: 'M2 -29Q6 -14 15 -5Q24 8 14 20Q8 28 0 28Q-14 27 -18 14Q-20 2 -10 -8Q-8 -2 -4 0Q-6 -16 2 -29ZM1 6Q-8 14 -5 20Q0 26 6 20Q8 13 1 6Z',
+  Bell: 'M-3 -28H3V-22Q17 -18 17 0Q17 12 23 17V21H-23V17Q-17 12 -17 0Q-17 -18 -3 -22ZM-7 24H7Q6 30 0 30Q-6 30 -7 24Z',
+  Key: 'M0 -28A12 12 0 0 1 4 -5V10H13V17H4V21H11V28H-4V-5A12 12 0 0 1 0 -28ZM0 -21A5 5 0 1 0 .1 -21Z',
+  Lighthouse: 'M0 -29L9 -21V-13H7L12 28H-12L-7 -13H-9V-21ZM-5 -4L-6 5H6L5 -4ZM-7 13L-8 21H8L7 13ZM13 -19L27 -24V-11L13 -15ZM-13 -19L-27 -24V-11L-13 -15Z',
+  Acorn: 'M-2 -29H3V-22Q19 -21 20 -7H-20Q-19 -21 -2 -22ZM-16 -3H16Q16 18 0 28Q-16 18 -16 -3Z',
+  Compass: 'M0 -29L7 -7L29 0L7 7L0 29L-7 7L-29 0L-7 -7ZM0 -5A5 5 0 1 0 .1 -5Z',
+  Feather: 'M20 -28Q24 -6 8 10L2 12L6 15Q0 20 -7 19L-15 29L-20 26L-10 13Q-14 -2 -2 -15Q8 -25 20 -28ZM11 -15L-7 10L-4 12L13 -14Z',
+  Wheat: 'M-2 30V16Q-15 15 -16 3Q-5 4 -2 11V3Q-15 1 -16 -11Q-5 -10 -2 -3V-11Q-10 -19 0 -30Q10 -19 2 -11V-3Q5 -10 16 -11Q15 1 2 3V11Q5 4 16 3Q15 15 2 16V30Z',
+  Peaks: 'M-29 22L-9 -20L0 -3L8 -14L29 22ZM-9 -9L-15 4L-9 1L-4 5L-3 3Z',
+};
+function clubArt(b) {
+  const id = 'c' + ++uid, shape = CLUB_SHAPES[b.shape], dark = !pale(b.c1), ink = dark ? '#fff' : '#10223F', rim = dark ? '#10223F' : '#fff';
+  return `<defs><clipPath id="${id}"><path d="${shape}"/></clipPath></defs><path d="${shape}" fill="#10223F" stroke="#fff" stroke-width="9" stroke-linejoin="round"/><g clip-path="url(#${id})"><rect width="100" height="120" fill="${b.c1}"/><path d="${CLUB_FIELDS[b.field]}" fill="${b.c2}" fill-rule="evenodd"/><path d="M50 0H100V120H50Z" fill="#000" opacity=".1"/></g><path d="${shape}" fill="none" stroke="#10223F" stroke-width="5" stroke-linejoin="round"/><g transform="translate(50 59) scale(1.12)"><path d="${EMBLEMS[b.emblem]}" fill="none" stroke="${rim}" stroke-width="7" stroke-linejoin="round"/><path d="${EMBLEMS[b.emblem]}" fill="${ink}" fill-rule="evenodd"/></g>`;
+}
 function crestInner(b) {
+  if (b.emblem) return clubArt(b);
   if (b.code) return tagArt(b);
   const id = 'c' + ++uid, shape = SHAPES[b.shape];
   return `<defs><clipPath id="${id}"><path d="${shape}"/></clipPath></defs><g clip-path="url(#${id})"><rect width="100" height="120" fill="${b.c1}"/><path d="${PATTERNS[b.pattern]}" fill="${b.c2}"/></g><path d="${shape}" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round"/><path d="${shape}" fill="none" stroke="#10223F" stroke-width="4.5" stroke-linejoin="round"/><circle cx="50" cy="58" r="26" fill="#fff" stroke="#10223F" stroke-width="3"/><path d="${ICONS[b.icon]}" transform="translate(50 58)" fill="#10223F" fill-rule="evenodd"/>`;
