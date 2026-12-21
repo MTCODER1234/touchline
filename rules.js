@@ -26,11 +26,27 @@ function makeAcademy(pos, used = []) {
 }
 
 /* ---------- formations ---------- */
-const FORMATIONS = { '4 4 2': [4, 4, 2], '4 3 3': [4, 3, 3], '3 5 2': [3, 5, 2], '3 4 3': [3, 4, 3], '5 3 2': [5, 3, 2] };
+// Each row of a formation is [role, how many, column from your goal, optional rows across]
+const FORMATIONS = {
+  '4 4 2': [['DEF', 4, 2], ['MID', 4, 5], ['ATT', 2, 7]],
+  '4 3 3': [['DEF', 4, 2], ['MID', 3, 5], ['ATT', 3, 7]],
+  '4 2 3 1': [['DEF', 4, 2], ['MID', 2, 4], ['MID', 3, 6], ['ATT', 1, 7]],
+  '4 1 4 1': [['DEF', 4, 2], ['MID', 1, 3], ['MID', 4, 5], ['ATT', 1, 7]],
+  '4 5 1': [['DEF', 4, 2], ['MID', 5, 5], ['ATT', 1, 7]],
+  '4 3 2 1': [['DEF', 4, 2], ['MID', 3, 4], ['ATT', 2, 6], ['ATT', 1, 7]],
+  '4 4 1 1': [['DEF', 4, 2], ['MID', 4, 4], ['ATT', 1, 6], ['ATT', 1, 7, [5]]],
+  '4 1 2 1 2': [['DEF', 4, 2], ['MID', 1, 3], ['MID', 2, 4, [2, 8]], ['MID', 1, 6], ['ATT', 2, 7]],
+  '3 5 2': [['DEF', 3, 2], ['MID', 5, 5], ['ATT', 2, 7]],
+  '3 4 3': [['DEF', 3, 2], ['MID', 4, 5], ['ATT', 3, 7]],
+  '3 4 2 1': [['DEF', 3, 2], ['MID', 4, 4], ['ATT', 2, 6], ['ATT', 1, 7]],
+  '5 3 2': [['DEF', 5, 2], ['MID', 3, 5], ['ATT', 2, 7]],
+  '5 4 1': [['DEF', 5, 2], ['MID', 4, 5], ['ATT', 1, 7]],
+  '5 2 3': [['DEF', 5, 2], ['MID', 2, 4], ['ATT', 3, 7]],
+};
 const SPREAD = { 1: [5], 2: [3, 7], 3: [2, 5, 8], 4: [1, 4, 6, 9], 5: [1, 3, 5, 7, 9] };
 function slotsFor(name) {
-  const [d, m, a] = FORMATIONS[name], line = (role, n, x) => SPREAD[n].map((y) => ({ role, x, y }));
-  return [{ role: 'GK', x: 0, y: 5 }, ...line('DEF', d, 2), ...line('MID', m, 5), ...line('ATT', a, 7)];
+  const rows = FORMATIONS[name] || FORMATIONS['4 4 2'];
+  return [{ role: 'GK', x: 0, y: 5 }, ...rows.flatMap(([role, n, x, ys]) => (ys || SPREAD[n]).map((y) => ({ role, x, y })))];
 }
 function autoPick(team) {
   const left = [...team.squad].sort((a, b) => b.r - a.r);

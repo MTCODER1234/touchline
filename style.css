@@ -296,4 +296,8 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .whiteboard { background:linear-gradient(160deg,#F7F8FA,#DDE2E7) !important; border:12px solid transparent !important; border-image:linear-gradient(180deg,#F3F5F7,#AEB5BC 45%,#E3E7EA 55%,#9EA6AE) 1 !important; box-shadow:0 12px 30px rgba(0,0,0,.35), inset 0 0 40px rgba(120,130,140,.18); overflow:visible !important; }
 .wbc { position:absolute; width:40px; height:40px; background:#181A1E; border-radius:6px; z-index:2; pointer-events:none; } .wbc.tl { left:-20px; top:-20px; } .wbc.tr { right:-20px; top:-20px; } .wbc.bl { left:-20px; bottom:-20px; } .wbc.br { right:-20px; bottom:-20px; }
 .wbman { display:flex; flex-direction:column; align-items:center; width:110px; } .wbman span { font:700 15px/18px var(--big); color:#fff; background:#14171C; border-radius:6px; padding:1px 8px; white-space:nowrap; }
-.tactics .opt { min-width:90px; }
+.benchbox .men { flex-wrap:wrap; }
+.whiteboard .spot { position:absolute; transform:translate(-50%,-40px); }
+.forms { flex:none; display:grid; grid-template-columns:repeat(14,1fr); gap:8px; } .forms .opt { min-height:46px; padding:0 4px; font-size:16px; letter-spacing:.5px; white-space:nowrap; }
+.tactics .forms { grid-template-columns:repeat(7,1fr); width:860px; }
+.phone .setup .forms { display:flex; overflow-x:auto; padding-bottom:6px; } .phone .setup .forms .opt { flex:none; min-width:86px; min-height:40px; }
