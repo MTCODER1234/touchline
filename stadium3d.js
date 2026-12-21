@@ -192,6 +192,27 @@ function buildStadium(cam, box, { night, home, away, teams = null, cl = false })
     }
   });
 
+  // More crest flags held up all round: rows of them in the bottom and top tiers of both ends and both sides
+  const hAt = (d) => { for (const [d0, h0, d1, h1] of TIERS) if (d >= d0 && d <= d1) return h0 + ((h1 - h0) * (d - d0)) / (d1 - d0); return 0; };
+  // A flag held up straight by the fans, facing the pitch: the club colour with stripes and its crest in the middle
+  const flag = (st, d, l, w, team, tall = 4) => banners.push({ st, d0: d - 0.5, d1: d + tall * 1.3, l0: l, l1: l + w, draw: () => {
+    const kit = team.kit, y0 = hAt(d) + 0.6, y1 = y0 + tall, quad = (a, b, fill) => poly3(ctx, cam, [st.pt(d, a, l), st.pt(d, a, l + w), st.pt(d, b, l + w), st.pt(d, b, l)], fill);
+    quad(y0, y1, kit.c1); quad(y0, y0 + tall * 0.13, kit.c2); quad(y1 - tall * 0.13, y1, kit.c2);
+    const img = crestSprite(team.badge), q = cam.project(st.pt(d, (y0 + y1) / 2, l + w / 2)); if (!img || !img.img.complete || !img.img.naturalWidth || q.z < NEAR || q.s < 1) return;
+    const hh = Math.abs(cam.project(st.pt(d, y0, l + w / 2)).y - cam.project(st.pt(d, y1, l + w / 2)).y) * 0.68, ww = Math.min(hh * (img.img.naturalWidth / img.img.naturalHeight), Math.abs(cam.project(st.pt(d, y0, l)).x - cam.project(st.pt(d, y0, l + w)).x) * 0.8);
+    if (hh > 2) ctx.drawImage(img.img, q.x - ww / 2, q.y - hh / 2, ww, hh);
+  } });
+  ends.forEach((st) => {
+    const team = T[st.team];
+    for (const l of [-66, -52, -38, 28, 42, 56]) flag(st, 5.5, l, 9, team);
+    for (const l of [-60, -42, -24, 14, 32, 50]) flag(st, 25, l, 10, team);
+    flag(st, 15, -30, 9, team); flag(st, 15, 20, 9, team);
+  });
+  sides.forEach((st, si) => {
+    for (let i = 0; i < 7; i++) flag(st, 5.5, -108 + i * 16, 8, T[(i + si + 1) % 2]);
+    for (let i = 0; i < 6; i++) flag(st, 25, -104 + i * 19, 9, T[(i + si) % 2]);
+  });
+
   // Fans: a body and a head each, in rows up every tier. Two in five sit still, the rest bounce. Each end is mostly its own club's colours
   const crowdTop = box.y0, layers = [0, 1].map(() => canvasFor(box));
   const grey = night ? '#2B3756' : '#3D5682', mix = (kit) => [kit.c1, kit.c1, kit.c1, kit.c2, grey];

@@ -269,8 +269,20 @@ function matchScreen() {
     <div id="pitch" style="left:${PX}px;top:${PY}px;width:816px;height:528px">${ART.pitch}<div id="cells"></div>${all(G).filter((p) => p.on).map((p) => `<button class="piece" data-p="${p.id}" id="${p.id}">${fig(46, p.num, G.teams[teamOf(G, p)].kit, p.role === 'GK')}<span>${esc(p.name)}</span></button>`).join('')}<div id="ball">${ballSvg(18)}</div></div>${dugout(0)}${dugout(1)}${ART.lights}
     <button class="corner" style="right:auto;left:16px" data-a="menu">Menu</button><div class="aside" id="side"></div>`;
   stage.prepend(...boardNodes()); // the stadium is built once and moved back in, not rebuilt
+  stage.querySelector('#pitch').insertAdjacentHTML('beforebegin', standFlags());
   fillCrests(); sync();
   if (back && !calm.matches) dip();
+}
+// Fans' flags with the club crests, in the stands round the board: each end for its own club, both along the bottom
+function standFlags() {
+  const F = (t, x, y, side, k) => `<div class="sflag ${side}" style="left:${x}px;top:${y}px;--c1:${G.teams[t].kit.c1};--c2:${G.teams[t].kit.c2};animation-delay:-${(k * 0.37) % 3}s"><svg data-crest="${t}" width="34" height="40" aria-hidden="true"></svg></div>`;
+  let k = 0, out = '';
+  for (const y of [178, 338, 498, 658]) { out += F(0, 52, y - 30, 'v', k++); out += F(1, 1052, y, 'v', k++); }
+  for (const x of [176, 316, 456]) out += F(0, x, 812, '', k++);
+  for (const x of [636, 776, 916]) out += F(1, x, 812, '', k++);
+  out += F(0, 136, 26, '', k++) + F(1, 956, 26, '', k++);
+  const name = (t, cx, rot) => `<div class="sname" style="left:${cx - 280}px;top:${437}px;transform:rotate(${rot}deg);--c1:${G.teams[t].kit.c1};--c2:${G.teams[t].kit.c2}">${esc(G.teams[t].name)}</div>`;
+  return `<div class="flags" aria-hidden="true">${name(0, 34, -90)}${name(1, 1126, 90)}${out}</div>`;
 }
 const tone = (n) => (n >= 0.65 ? 'g' : n >= 0.35 ? 'y' : 'r');
 function sync() {
