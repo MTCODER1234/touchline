@@ -68,7 +68,7 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
     ${tag('left', esc(shooter.name), 'Shooting', shoot, 'var(--hot)')}${tag('right', esc(keeper.name), 'Keeping', keep, 'var(--cool)')}
     <div id="msg">${head(title, how)}</div></div>`;
   const $ = (id) => document.getElementById(id), fp = $('fp'), ball = $('kickball'), view = $('view3d');
-  const box = visibleBox(), px = Math.min(box.k * (devicePixelRatio || 1), 2600 / box.w), ctx = view.getContext('2d');
+  const box = visibleBox(), px = sharpness(box), ctx = view.getContext('2d');
   Object.assign(view.style, { left: box.x0 + 'px', top: box.y0 + 'px', width: box.w + 'px', height: box.h + 'px' });
   view.width = Math.ceil(box.w * px); view.height = Math.ceil(box.h * px);
   let scene = null; // built once the crests for the banners have loaded
@@ -284,6 +284,22 @@ function glove(colour) {
 // Taller posts, so the camera can tilt without showing where they end
 ART.frame = ART.frame.replaceAll('M106 900V110H1334V900', 'M106 1020V110H1334V1020').replace('style="', 'style="overflow:visible;');
 const groundAt = (z) => 330 + 620 / z;
+// The goal around you, seen from the line: posts out at the sides, the crossbar above, and the net beyond them
+function goalFrame(ctx, half, box) {
+  const L = 720 - half, Rt = 720 + half, top = 96, w = 44, far = 1500;
+  ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 2; ctx.beginPath();
+  for (let x = L - w / 2; x > L - far; x -= 38) { ctx.moveTo(x, top); ctx.lineTo(x - (L - x) * 0.08, 1000); }
+  for (let x = Rt + w / 2; x < Rt + far; x += 38) { ctx.moveTo(x, top); ctx.lineTo(x + (x - Rt) * 0.08, 1000); }
+  for (let y = top - 30; y > box.y0 - 60; y -= 34) { ctx.moveTo(L - far, y); ctx.lineTo(Rt + far, y); }
+  for (let y = top + 40; y < 1000; y += 46) { ctx.moveTo(L - far, y); ctx.lineTo(L - w / 2, y); ctx.moveTo(Rt + w / 2, y); ctx.lineTo(Rt + far, y); }
+  for (let x = L; x < Rt; x += 60) { ctx.moveTo(x, top - w / 2); ctx.lineTo(x + (x - 720) * 0.12, box.y0 - 60); }
+  ctx.stroke();
+  ctx.fillStyle = '#F4F7FB'; ctx.strokeStyle = '#B9C6D6'; ctx.lineWidth = 4;
+  ctx.fillRect(L - w / 2, top - w / 2, Rt - L + w, w); ctx.strokeRect(L - w / 2, top - w / 2, Rt - L + w, w);
+  for (const x of [L, Rt]) { ctx.fillRect(x - w / 2, top - w / 2, w, 1100); ctx.strokeRect(x - w / 2, top - w / 2, w, 1100); }
+}
+// Canvas pictures are drawn at the screen's sharpness, but never more than 1.5 times, so big screens stay smooth
+const sharpness = (box) => Math.min(box.k * Math.min(devicePixelRatio || 1, 1.5), 2600 / box.w);
 function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall = false, still = wall, title = 'You’re in goal', spot = null, others = [], crowd = null }) {
   // Your own eyes, stood in goal: the stadium is paper 3D, and your arms and gloves are drawn over it like before
   const s = session, pen = still && !wall, k = Math.min(d, 7), o = edge(kit);
@@ -293,13 +309,14 @@ function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall 
   const man0 = sub3(sub3(B0, mul3(dir, 0.6)), mul3(right, 0.45)); man0.y = 0;
   const wallAt = wall ? Math.min(9.15, far * 0.45) : 0, wallC = add3(B0, mul3(dir, wallAt)); wallC.y = 0;
   setScene('');
-  stage.innerHTML = `<div class="fp v3" id="fp" tabindex="0" aria-label="You are in goal. Move your gloves with the mouse, a finger or the arrow keys" style="cursor:none"><div class="abs" id="cam" style="inset:0;transform-origin:720px 900px;will-change:transform"><canvas class="abs" id="view3d" aria-hidden="true"></canvas>${ART.frame}</div>
-    <svg class="abs" id="arms" width="1440" height="900" style="left:0;top:0;pointer-events:none" aria-hidden="true"><g stroke-linecap="round"><path id="armL" stroke="${o}" stroke-width="84"/><path id="armL2" stroke="${kit.c1}" stroke-width="74"/><path id="armR" stroke="${o}" stroke-width="84"/><path id="armR2" stroke="${kit.c1}" stroke-width="74"/></g></svg>
+  stage.innerHTML = `<div class="fp v3" id="fp" tabindex="0" aria-label="You are in goal. Move your gloves with the mouse, a finger or the arrow keys" style="cursor:none"><div class="abs" id="cam" style="inset:0;transform-origin:720px 900px;will-change:transform"><canvas class="abs" id="view3d" aria-hidden="true"></canvas></div>
     <div class="abs" id="hands" style="left:560px;top:430px;width:320px;height:180px;pointer-events:none"><svg id="gloves" width="320" height="180" viewBox="0 0 320 180" style="overflow:visible" aria-hidden="true"><g transform="translate(156 8) scale(-1 1) rotate(8 66 100)">${glove(kit.c1)}</g><g transform="translate(164 8) rotate(8 66 100)">${glove(kit.c1)}</g></svg></div>
     ${tag('left', esc(shooter.name), 'Shooting', shoot, 'var(--hot)')}${tag('right', esc(keeper.name), 'Keeping', keep, 'var(--cool)')}
     <div id="msg">${head(title, still ? 'Wait for his run up, then follow the ball. He may fake one way' : 'Follow the ball with your gloves. He may fake one way first')}</div></div>`;
   const $ = (id) => document.getElementById(id), fp = $('fp'), view = $('view3d');
-  const box = visibleBox(), px = Math.min(box.k * (devicePixelRatio || 1), 2600 / box.w), ctx = view.getContext('2d');
+  const box = visibleBox(), px = sharpness(box), ctx = view.getContext('2d');
+  // The goal is wider than the screen: your gloves only reach the posts at the edges, and the camera follows them across
+  const Z = 1.5, SEE = 0.55, wideBox = { ...box, x0: box.x0 - 470, w: box.w + 940 }, POSTX = 614 * Z, toWorld = (sx) => 720 + (sx - 720) / SEE;
   Object.assign(view.style, { left: box.x0 + 'px', top: box.y0 + 'px', width: box.w + 'px', height: box.h + 'px' });
   view.width = Math.ceil(box.w * px); view.height = Math.ceil(box.h * px);
   let scene = null; // built once the crests for the banners have loaded
@@ -314,13 +331,14 @@ function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall 
   const T = FLIGHT[k] * pace(shoot - 3) + ({ Easy: 0.12, Hard: -0.06 }[level] || 0);
   const side = Math.random() < 0.5 ? -1 : 1, spread = ((100 - shoot) * 2 + d * 12) * (Math.random() + Math.random() - 1);
   const wide = Math.random() < 0.04 + d * 0.025 + (90 - shoot) * 0.004;
-  const target = wide ? { x: side < 0 ? 30 : 1410, y: 220 + Math.random() * 300 } : { x: clamp(720 + side * (90 + Math.pow(Math.random(), 0.7) * 400) + spread, 200, 1240), y: 220 + Math.random() * 480 };
-  const tell = fake ? -side : side, curl = shoot >= 84 && Math.random() < 0.7 ? clamp((shoot - 82) / 14, 0, 1) : 0, bend = curl ? (Math.random() < 0.65 ? -side : side) * (60 + curl * 120) * (0.75 + Math.random() * 0.25) : (Math.random() - 0.5) * 30, top = 900 + keep * 6, R = 98 + keep * 0.28;
+  const flat = wide ? { x: side < 0 ? 30 : 1410, y: 220 + Math.random() * 300 } : { x: clamp(720 + side * (90 + Math.pow(Math.random(), 0.7) * 400) + spread, 200, 1240), y: 220 + Math.random() * 480 };
+  const target = { x: 720 + (flat.x - 720) * Z, y: flat.y };
+  const tell = fake ? -side : side, curl = shoot >= 84 && Math.random() < 0.7 ? clamp((shoot - 82) / 14, 0, 1) : 0, bend = curl ? (Math.random() < 0.65 ? -side : side) * (60 + curl * 120) * (0.75 + Math.random() * 0.25) : (Math.random() - 0.5) * 30, top = (900 + keep * 6) * Z, R = 98 + keep * 0.28;
   const hit = cam.onGoal(target.x, target.y), E = v3(hit.x, hit.y, 0), arc = 0.25 + far / 60;
   let t = 0, want = { x: 720, y: 640 }, pos = { x: 720, y: 640 }, over = 0, result = null, off = null, last = performance.now(), out = null, lastBall = { x: 720, y: 500, r: 10 };
   const beaten = wide ? null : concede(fp, kit);
-  fp.onpointermove = fp.onpointerdown = (e) => { const b = fp.getBoundingClientRect(); want = { x: clamp(((e.clientX - b.left) / b.width) * 1440, 150, 1290), y: clamp(((e.clientY - b.top) / b.height) * 900, 170, 780) }; };
-  fp.onkeydown = (e) => { const v = { ArrowLeft: [-170, 0], ArrowRight: [170, 0], ArrowUp: [0, -130], ArrowDown: [0, 130] }[e.key]; if (v) { e.preventDefault(); want = { x: clamp(want.x + v[0], 150, 1290), y: clamp(want.y + v[1], 170, 780) }; } };
+  fp.onpointermove = fp.onpointerdown = (e) => { const b = fp.getBoundingClientRect(); want = { x: clamp(toWorld(((e.clientX - b.left) / b.width) * 1440), 720 - POSTX - 80, 720 + POSTX + 80), y: clamp(((e.clientY - b.top) / b.height) * 900, 170, 780) }; };
+  fp.onkeydown = (e) => { const v = { ArrowLeft: [-170, 0], ArrowRight: [170, 0], ArrowUp: [0, -130], ArrowDown: [0, 130] }[e.key]; if (v) { e.preventDefault(); want = { x: clamp(want.x + v[0] * Z, 720 - POSTX - 80, 720 + POSTX + 80), y: clamp(want.y + v[1], 170, 780) }; } };
   // The ball part way through its flight: it rises, bends, and lands on the target spot of the screen
   const flight = (f) => { const P = lerp3(B0, E, f), w = Math.sin(Math.PI * f); return add3(P, v3(0, arc * w, 0)); };
   function tick(now) {
@@ -331,23 +349,21 @@ function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall 
       const gx = want.x - pos.x, gy = want.y - pos.y, gap = Math.hypot(gx, gy), go = Math.min(gap * (1 - Math.exp(-dt * 20)), top * dt);
       if (gap > 0.5) { pos.x += (gx / gap) * go; pos.y += (gy / gap) * go; }
     }
-    const lean = (pos.x - 720) / 570;
-    $('hands').style.transform = `translate(${pos.x - 720}px,${pos.y - 520}px) rotate(${lean * 16}deg)`;
-    for (const [id, dr] of [['armL', -1], ['armR', 1]]) {
-      const a = (lean * 16 * Math.PI) / 180, hx = pos.x + dr * 82 * Math.cos(a) - 74 * Math.sin(a), hy = pos.y + 74 * Math.cos(a) + dr * 82 * Math.sin(a), sx = 720 + dr * 210 + lean * 260;
-      const path = `M${hx} ${hy}Q${(hx + sx) / 2 + dr * 60} ${(hy + 960) / 2 + 30} ${sx} 980`;
-      $(id).setAttribute('d', path); $(id + '2').setAttribute('d', path); $(id).style.fill = $(id + '2').style.fill = 'none';
-    }
+    const pan = -(pos.x - 720) * (1 - SEE), gx = pos.x + pan, lean = (gx - 720) / 570; // gx: where the gloves are on the screen
+    $('hands').style.transform = `translate(${gx - 720}px,${pos.y - 520}px) rotate(${lean * 16}deg)`;
     // The camera sways with your gloves, as a keeper's head would
-    if (!calm.matches) $('cam').style.transform = `translate(${-lean * 34}px,${(520 - pos.y) * 0.04}px) rotate(${lean * -1.6}deg) scale(1.06)`;
     // Run up, then the strike. A fake leans away from where the ball will go
     const f = clamp((t - run) / T, 0, 1), near = clamp((t - run + jog) / jog, 0, 1), running = near > 0 && t < run, late = clamp((t - run + 0.5) / 0.32, 0, 1);
     const manAt = add3(sub3(man0, mul3(dir, (1 - near) * 1.6)), mul3(right, -tell * late * 0.25)); manAt.y = running ? Math.abs(Math.sin(t * 15)) * 0.06 : 0;
     // Draw the world
-    ctx.setTransform(px, 0, 0, px, -box.x0 * px, -box.y0 * px);
-    ctx.drawImage(scene.bg, box.x0, box.y0, box.w, box.h);
+    ctx.setTransform(px, 0, 0, px, -box.x0 * px, -box.y0 * px); ctx.save();
+    // The camera follows your gloves across the goal and a little up and down
+    // Straight moves only: sliding pictures across is far cheaper than turning them
+    const camT = () => ctx.translate(Math.round(pan), calm.matches ? 0 : Math.round((520 - pos.y) * 0.05));
+    camT();
+    ctx.drawImage(scene.bg, wideBox.x0, wideBox.y0, wideBox.w, wideBox.h);
     const hop = (n) => (calm.matches ? 0 : Math.max(0, Math.sin(t * (11 + n * 2) + n * 2)) * 3);
-    scene.crowd.forEach((c, n) => ctx.drawImage(c, 0, 0, c.width, c.height * (scene.crowdH / box.h), box.x0, box.y0 - hop(n), box.w, scene.crowdH));
+    scene.crowd.forEach((c, n) => ctx.drawImage(c, 0, 0, c.width, c.height * (scene.crowdH / wideBox.h), wideBox.x0, wideBox.y0 - hop(n), wideBox.w, scene.crowdH));
     const items = [{ p: manAt, draw: () => drawMan(ctx, cam, him, manAt, 1.85, (t >= run && t < run + 0.25 ? 8 : 0) + tell * late * 9) }];
     for (const m of wallMen) items.push({ p: m.p, draw: () => drawMan(ctx, cam, m.spr, v3(m.p.x, t > run && t < run + 0.6 && !calm.matches ? Math.sin(((t - run) / 0.6) * Math.PI) * 0.45 : 0, m.p.z)) });
     for (const q of rest) items.push({ p: q.p, draw: () => drawMan(ctx, cam, q.spr, v3(q.p.x, calm.matches ? 0 : Math.max(0, Math.sin(t * 5 + q.bob)) * 0.05, q.p.z)) });
@@ -365,7 +381,17 @@ function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall 
       else if (result === 'saved') ball = { x: pos.x, y: pos.y + 16, r: lastBall.r, spin: 0 };
       else ball = { x: lastBall.x, y: lastBall.y + 260 * over * over, r: lastBall.r * (1 + over * 0.5), spin: t * 9, fade: clamp(1.4 - over * 1.6, 0, 1) };
     }
-    if (bSpr.img.complete) { ctx.save(); ctx.globalAlpha = ball.fade ?? 1; ctx.translate(ball.x, ball.y); ctx.rotate(ball.spin); ctx.drawImage(bSpr.img, -ball.r, -ball.r, 2 * ball.r, 2 * ball.r); ctx.restore(); }
+    goalFrame(ctx, POSTX, box);
+    ctx.restore();
+    // Your arms reach up from the bottom of the screen to the gloves
+    ctx.save(); ctx.lineCap = 'round';
+    for (const dr of [-1, 1]) {
+      const a = (lean * 16 * Math.PI) / 180, hx = gx + dr * 82 * Math.cos(a) - 74 * Math.sin(a), hy = pos.y + 74 * Math.cos(a) + dr * 82 * Math.sin(a), sx = 720 + dr * 210 + lean * 260;
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.quadraticCurveTo((hx + sx) / 2 + dr * 60, (hy + 960) / 2 + 30, sx, 980);
+      ctx.strokeStyle = o; ctx.lineWidth = 84; ctx.stroke(); ctx.strokeStyle = kit.c1; ctx.lineWidth = 74; ctx.stroke();
+    }
+    ctx.restore();
+    if (bSpr.img.complete) { ctx.save(); camT(); ctx.globalAlpha = ball.fade ?? 1; ctx.translate(ball.x, ball.y); ctx.rotate(ball.spin); ctx.drawImage(bSpr.img, -ball.r, -ball.r, 2 * ball.r, 2 * ball.r); ctx.restore(); }
     if (f >= 1 && !result) {
       const gap = Math.hypot(pos.x - target.x, pos.y - target.y);
       result = wide ? 'wide' : gap < R ? 'saved' : 'goal';
@@ -374,33 +400,34 @@ function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall 
       const kmh = `, ${Math.round(104 / pace(shoot - 3))} km/h`;
       $('msg').innerHTML = { saved: head(off ? 'Tipped away!' : 'What a save!', (fake ? 'You didn’t fall for the fake' : off ? 'Just got a hand to it' : 'Safe hands') + kmh, true), goal: head('Goal', (fake ? `${esc(shooter.name)} sold you the fake` : gap < R * 1.6 ? 'So close' : 'Right in the corner') + kmh, true), wide: head('Wide!', 'Let off', true) }[result];
       if (result === 'goal' && !calm.matches) { const red = document.createElement('div'); red.className = 'abs'; red.style.cssText = 'inset:0;background:#E5391B;pointer-events:none'; fp.append(red); red.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 700, fill: 'forwards' }); }
-      if (result === 'goal') setTimeout(() => { if (s === session) beaten(target); }, 380);
+      if (result === 'goal') setTimeout(() => { if (s === session) beaten(flat); }, 380);
       if (result !== 'wide') cheer(result === 'saved' ? 0.4 : 0.55);
       setTimeout(() => { if (s === session) out(off ? 'corner' : result); }, result === 'goal' ? 3100 : 1900);
     }
     requestAnimationFrame(tick);
   }
-  Promise.all([him, bSpr, ...wallMen.map((m) => m.spr), ...rest.map((q) => q.spr), ...stadiumCrests()].filter(Boolean).map((x) => x.ready)).then(() => { if (s !== session) return; scene = buildStadium(cam, box, stadiumLook(kit, rivalKit)); requestAnimationFrame(tick); });
+  Promise.all([him, bSpr, ...wallMen.map((m) => m.spr), ...rest.map((q) => q.spr), ...stadiumCrests()].filter(Boolean).map((x) => x.ready)).then(() => { if (s !== session) return; scene = buildStadium(cam, wideBox, stadiumLook(kit, rivalKit)); requestAnimationFrame(tick); });
   fp.focus({ preventScroll: true });
   return new Promise((go) => { out = go; });
 }
 // Both teams for the stands: their colours, names and crests
-const stadiumLook = (home, away) => ({ night: stage.classList.contains('night'), home, away, teams: G ? G.teams.map((T) => ({ name: T.name, kit: T.kit, badge: T.badge })) : null });
-const stadiumCrests = () => (G ? G.teams.map((T) => crestSprite(T.badge)) : []);
+const stadiumLook = (home, away) => ({ night: stage.classList.contains('night'), cl: !!G?.cup && realCrests, home, away, teams: G ? G.teams.map((T) => ({ name: T.name, kit: T.kit, badge: T.badge })) : null });
+const stadiumCrests = () => (G ? [...G.teams.map((T) => crestSprite(T.badge)), G.cup && realCrests ? sprite('cl-logo', null, 'crests/ucl-logo-white.png') : null] : []);
 function concede(fp, kit) {
   // Built before the shot, so the cut is instant: a camera out on the pitch looking back at your goal
   const s = session, cut = document.createElement('canvas'), cam = camera3(v3(0.8, 1.9, -10.5), v3(0, 1.0, 0.6), 1150, 720, 430), box = visibleBox();
-  const px = Math.min(box.k * (devicePixelRatio || 1), 2600 / box.w), ctx = cut.getContext('2d');
+  const px = sharpness(box), ctx = cut.getContext('2d');
   cut.className = 'abs'; Object.assign(cut.style, { left: box.x0 + 'px', top: box.y0 + 'px', width: box.w + 'px', height: box.h + 'px', opacity: 0.002, pointerEvents: 'none' });
   cut.width = Math.ceil(box.w * px); cut.height = Math.ceil(box.h * px);
-  const scene = buildStadium(cam, box, stadiumLook(kit, kit));
+  let scene = null; // drawn when a goal goes in, so opening the save is quick
   const bSpr = ballSprite(), gSpr = glovesSprite(kit);
   fp.insertBefore(cut, fp.querySelector('.tag'));
   return (target) => {
     // The keeper's view looks out of the goal, so left and right swap
     const spot = { x: 720 - (target.x - 720) * 0.58, y: 285 + (target.y - 220) * 0.32 }, end = beatenAt(spot, 720, 415), start = performance.now();
     const hit = v3(clamp((spot.x - 720) / PPM, -3.4, 3.4), clamp((480 - spot.y) / PPM, 0.2, 2.3), 0), glove = v3((end.x - 720) / PPM, (480 - end.y) / PPM, -0.3), tilt = clamp((spot.x - 720) * 0.12, -35, 35);
-    cut.style.opacity = 1; for (const id of ['cam', 'arms', 'hands']) document.getElementById(id).style.opacity = 0;
+    scene = buildStadium(cam, box, stadiumLook(kit, kit));
+    cut.style.opacity = 1; for (const id of ['cam', 'hands']) document.getElementById(id).style.opacity = 0;
     (function tick(now) {
       if (s !== session || !cut.isConnected) return;
       const t = Math.max(0, (now - start) / 1000 - 0.18), fly = Math.min(1, Math.max(0, now - start) / 180), zoom = 1.05 + (calm.matches ? 0 : 0.2 * Math.min(1, t / 1.5));

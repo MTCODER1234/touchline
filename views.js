@@ -100,6 +100,13 @@ function standsArt() {
   standsCache = `${open}<defs>${defs}</defs>${body.slice(0, cut)}</svg>${layer(0)}${layer(1)}${open}${body.slice(cut)}`;
   return standsCache;
 }
+let boardEls = null, boardFor = '';
+// The board's stadium as ready made elements, so coming back to the board doesn't parse it all again
+function boardNodes() {
+  const key = boardArt();
+  if (!boardEls || boardFor !== key) { const t = document.createElement('template'); t.innerHTML = key; boardEls = [...t.content.childNodes]; boardFor = key; }
+  return boardEls;
+}
 let boardCache = '';
 function boardArt() {
   if (boardCache) return boardCache;

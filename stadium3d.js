@@ -68,7 +68,7 @@ function visibleBox() {
   return { x0, y0, w: x1 - x0, h: y1 - y0, k };
 }
 function canvasFor(box, h = box.h) {
-  const c = document.createElement('canvas'), px = Math.min(box.k * (devicePixelRatio || 1), 2600 / box.w);
+  const c = document.createElement('canvas'), px = Math.min(box.k * Math.min(devicePixelRatio || 1, 1.5), 2600 / box.w);
   c.width = Math.ceil(box.w * px); c.height = Math.ceil(h * px);
   const ctx = c.getContext('2d');
   ctx.setTransform(px, 0, 0, px, -box.x0 * px, -box.y0 * px);
@@ -99,7 +99,7 @@ const glovesSprite = (kit) => sprite(`gloves${JSON.stringify(kit)}`, gloves(kit)
 /* The stadium, drawn once per shot into pictures that are reused every frame:
    bg holds the sky, stands, still fans, ad boards and the pitch; crowd holds the fans who bounce, in two groups */
 const BRANDS = [['Fizzaroo', '#FF8A1F', '#fff'], ['Glidewing', '#1E7FC8', '#fff'], ['Wombat Burgers', '#7A3A12', '#FFE3B0'], ['Dotwise', '#001530', '#fff'], ['Boltzee', '#F9E11E', '#0C1226'], ['Kickaroo', '#E1261C', '#fff'], ['Snaplet', '#5B2BB5', '#fff']];
-function buildStadium(cam, box, { night, home, away, teams = null }) {
+function buildStadium(cam, box, { night, home, away, teams = null, cl = false }) {
   const bg = canvasFor(box), ctx = bg.ctx;
   // A closed roof over everything, like a big modern stadium: pale steel by day, dark with lights at night
   const sky = ctx.createLinearGradient(0, box.y0, 0, box.y0 + box.h * 0.6);
@@ -150,7 +150,12 @@ function buildStadium(cam, box, { night, home, away, teams = null }) {
     }
     // A video ribbon hangs from the roof edge all the way round
     band(st, 3, 27.4, 3, 30.2, '#0B1B4D');
-    if (T[0].name) for (let l = st.len[0] + 4, j = 0; l < st.len[1] - 4; l += 20, j++) words(st.pt(2.9, 28.8, l), st.pt(2.9, 28.8, l + 14), 2.8, T[j % 2].name.toUpperCase(), '#FFFFFF');
+    if (T[0].name) for (let l = st.len[0] + 4, j = 0; l < st.len[1] - 4; l += 20, j++) {
+      // In the Champions League every third panel shows the competition's logo
+      const logo = cl && j % 3 === 2 ? sprite('cl-logo', null, 'crests/ucl-logo-white.png') : null;
+      if (logo && logo.img.complete && logo.img.naturalWidth) { const q = cam.project(st.pt(2.9, 28.8, l + 7)); if (q.z > NEAR) { const hh = q.s * 2.6; ctx.drawImage(logo.img, q.x - hh * 0.54, q.y - hh / 2, hh * 1.08, hh); } }
+      else words(st.pt(2.9, 28.8, l), st.pt(2.9, 28.8, l + 14), 2.8, T[j % 2].name.toUpperCase(), '#FFFFFF');
+    }
   }
   // Lights along the roof edges
   for (const st of [...ends, ...sides]) for (let l = st.len[0] + 6; l < st.len[1]; l += 10) {
