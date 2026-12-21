@@ -84,17 +84,16 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
     ${wall ? `<div class="abs" style="left:${W.l - 6}px;top:444px;display:flex;align-items:flex-end;height:182px">${[4, 6, 3, 5].map((n) => `<span style="width:88px;display:flex;justify-content:center">${floatFig(142, n, rivalKit)}</span>`).join('')}</div>` : ''}
     <div id="rival" style="left:100px;top:420px;transform-origin:50% 90%" class="abs run">${rival ? floatFig(250, rival.num, rivalKit) : ''}</div>
     <svg class="abs" width="1440" height="900" style="left:0;top:0;pointer-events:none" aria-hidden="true"><path id="trace" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/></svg>
-    <div class="abs" id="feet" style="left:0;top:0;pointer-events:none"><svg class="abs" id="plant" width="180" height="280" style="left:470px;top:722px;transform:rotate(5deg)" aria-hidden="true">${boot}</svg>
-    <svg class="abs" id="foot" width="180" height="280" style="left:790px;top:740px;transform:rotate(8deg);" aria-hidden="true">${boot}</svg></div>
-    ${still && !wall ? '<div class="abs" style="left:640px;top:812px;width:160px;height:48px;border-radius:50%;background:#fff;pointer-events:none"></div>' : ''}
-    <div class="abs" id="shade" style="left:666px;top:781px;width:108px;height:30px;border-radius:50%;background:#04101F;opacity:.35;pointer-events:none"></div>
-    <button class="abs" id="kickball" aria-label="Ball. Hold it and drag to shoot. With a keyboard, press A or D to sway, aim with the arrow keys and press Enter" style="left:666px;top:742px;width:108px;height:108px;border-radius:50%;touch-action:none;cursor:grab">${ballSvg(108)}</button>
+    <div class="abs" id="feet" style="left:0;top:0;pointer-events:none"><div class="abs" id="me" style="left:368px;top:520px;transform-origin:50% 97%">${floatFig(330, shooter.num, kit)}</div></div>
+    ${still && !wall ? '<div class="abs" id="spot" style="left:662px;top:814px;width:116px;height:34px;border-radius:50%;background:#fff;pointer-events:none"></div>' : ''}
+    <div class="abs" id="shade" style="left:684px;top:772px;width:72px;height:20px;border-radius:50%;background:#04101F;opacity:.35;pointer-events:none"></div>
+    <button class="abs" id="kickball" aria-label="Ball. Hold it and drag to shoot. With a keyboard, press A or D to sway, aim with the arrow keys and press Enter" style="left:666px;top:742px;width:108px;height:108px;border-radius:50%;touch-action:none;cursor:grab">${ballSvg(108).replace('<svg ', '<svg style="transform:scale(.64)" ')}</button>
     ${tag('left', esc(shooter.name), 'Shooting', shoot, 'var(--hot)')}${tag('right', esc(keeper.name), 'Keeping', keep, 'var(--cool)')}
     <div id="msg">${head(title, how)}</div></div>`;
   fillCrests();
   const $ = (id) => document.getElementById(id), fp = $('fp'), ball = $('kickball');
   let phase = 'ready', gaze = 0, lean = 0, pan = 0, rush = 0, seen = false, bx = 720, by = 796, path = [], began = 0, aim = { x: 720, y: 360 }, fly = null, steps = 0, last = performance.now(), out = null;
-  const rushTime = rival ? 4.5 + rival.away * 1.1 : 0;
+  const rushTime = rival ? 5.5 + rival.away * 1.1 : 0;
   const point = (e) => { const b = fp.getBoundingClientRect(); return { x: ((e.clientX - b.left) / b.width) * 1440, y: ((e.clientY - b.top) / b.height) * 900 }; };
   const say = (t, text, done) => { $('msg').innerHTML = head(t, text, done); };
   function draw() {
@@ -156,7 +155,7 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
     if (still && !calm.matches) { phase = 'run'; steps = 0; } else kick();
   }
   function kick() {
-    phase = 'fly'; $('foot').style.transition = 'transform .16s ease-out'; $('foot').style.transform = 'translate(-90px,-84px) rotate(-18deg)';
+    phase = 'fly'; const me = $('me'); me.classList.remove('run'); me.classList.add('kick'); me.style.transition = 'transform .22s ease-out'; me.style.transform = 'translate(46px,-14px) rotate(9deg)';
   }
   function finish(result) {
     phase = 'done';
@@ -176,19 +175,19 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
       const slow = phase === 'draw' ? 0.4 : 1, want = gaze * 140, fooled = Math.abs(lean) > 20 && want * lean < lean * lean;
       lean += (want - lean) * (1 - Math.exp(-dt * slow * keep * (fooled ? 0.004 : 0.03)));
       if (phase !== 'draw' && !calm.matches) pan += (-gaze * 24 - pan) * (1 - Math.exp(-dt * 6));
-      if (seen && rival) rush = Math.min(1, rush + (dt * slow) / rushTime);
+      if (rival) rush = Math.min(1, rush + (dt * slow) / rushTime);
       if (phase === 'ready' && !still) { bx += (720 - bx) * (1 - Math.exp(-dt * 8)); by += (796 - by) * (1 - Math.exp(-dt * 8)); }
       $('keeper').style.transform = `translateX(${lean}px) rotate(${lean * 0.07}deg)`;
       ball.style.transform = `translate(${bx - 720}px,${by - 796}px) rotate(${(bx - 720) * 1.1}deg)`;
       $('shade').style.transform = `translate(${bx - 720}px,${by - 796 + 48}px)`;
-      $('feet').style.transform = `translate(${(bx - 720) * 0.8}px,${still ? 95 : (by - 796) * 0.4}px)`;
+      $('feet').style.transform = still ? 'translate(-190px,40px) scale(1.06)' : `translate(${(bx - 720) * 0.8}px,${(by - 796) * 0.4}px)`;
       if (rush >= 1) { path = []; draw(); finish('block'); }
     }
     $('rival').style.transform = `translate(${rush * 400}px,${rush * 170}px) scale(${0.5 + rush * 0.8})`;
     if (phase === 'run') {
       steps = Math.min(1, steps + dt / 0.6);
-      $('feet').style.transform = `translate(0,${95 * (1 - steps)}px)`;
-      $('foot').style.transform = `translateY(${Math.sin(steps * 15) * 34}px) rotate(8deg)`; $('plant').style.transform = `translateY(${Math.sin(steps * 15) * -34}px) rotate(5deg)`;
+      const back = 1 - steps; $('me').classList.add('run');
+      $('feet').style.transform = `translate(${-190 * back}px,${40 * back - Math.abs(Math.sin(steps * 14)) * 12}px) scale(${1 + 0.06 * back})`;
       if (steps === 1) kick();
     } else if (fly) {
       fly.t = calm.matches ? fly.time + 0.4 : fly.t + dt;
@@ -204,7 +203,7 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
       ball.style.transform = `translate(${at(x, 720) - 720}px,${at(y, 480) - 796}px) scale(${(1 - (1 - 0.4 * S) * ease * end) * zoom * (1 - 0.2 * Math.min(1, inNet * 5))}) rotate(${ease * 720}deg)`;
       const floor = fly.route[0].y + (480 - fly.route[0].y) * ease * end;
       $('shade').style.transform = `translate(${at(x, 720) - 720}px,${at(floor, 480) - 796 + 14}px) scale(${1 - 0.65 * ease * end})`;
-      $('feet').style.transform = `translate(${(bx - 720) * 0.8}px,${ease * 120}px)`;
+      $('feet').style.transform = `translate(${(bx - 720) * 0.8}px,${ease * 120}px)`; if ($('spot')) $('spot').style.transform = `translateY(${ease * 120}px)`;
       const g = clamp((fly.t - 0.1) / (fly.time - 0.1), 0, 1), glide = 1 - (1 - g) * (1 - g), from = fly.from - 720;
       if (fly.result !== 'wall') $('keeper').style.transform = `translate(${from + (fly.diveX - from) * glide}px,${fly.diveY * glide - Math.sin(Math.PI * g) * 26}px) rotate(${fly.tilt * glide}deg)`;
       if (k === 1 && phase === 'fly') finish(fly.result);
@@ -255,7 +254,7 @@ const groundAt = (z) => 330 + 620 / z;
 function others(pen, wall, num, kit, rivalKit) {
   const spots = pen ? [[-520, 9, 1], [-380, 10.5, 0], [-250, 9.5, 1], [300, 10, 1], [430, 9, 0], [560, 10.5, 1]] : wall ? [[-560, 7.5, 1], [400, 9, 0], [540, 6.5, 1], [250, 11, 1]] : [[-470, 6, 0], [-260, 9.5, 1], [360, 7.5, 1], [540, 5, 0], [150, 11, 0]];
   const nums = [2, 3, 4, 5, 6, 7, 8, 10, 11, 14, 17, 19].filter((n) => n !== num);
-  return spots.map(([x, z, theirs], i) => { const size = 600 / z; return `<div class="abs" style="left:${720 + x - size / 2}px;top:${groundAt(z) - size * 0.93}px">${floatFig(size, nums[(i * 5) % nums.length], theirs ? rivalKit : kit)}</div>`; }).join('');
+  return spots.map(([x, z, theirs], i) => { const size = 600 / z; return `<div class="abs idle" style="--d:${-i * 0.37}s;left:${720 + x - size / 2}px;top:${groundAt(z) - size * 0.93}px">${floatFig(size, nums[(i * 5) % nums.length], theirs ? rivalKit : kit)}</div>`; }).join('');
 }
 function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall = false, still = wall, title = 'You’re in goal' }) {
   // A penalty is taken from the spot, so he stands as far back as the spot on the grass
@@ -278,7 +277,7 @@ function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall 
   const side = Math.random() < 0.5 ? -1 : 1, spread = ((100 - shoot) * 2 + d * 12) * (Math.random() + Math.random() - 1);
   const wide = Math.random() < 0.04 + d * 0.025 + (90 - shoot) * 0.004;
   const target = wide ? { x: side < 0 ? 30 : 1410, y: 220 + Math.random() * 300 } : { x: clamp(720 + side * (90 + Math.pow(Math.random(), 0.7) * 400) + spread, 200, 1240), y: 220 + Math.random() * 480 };
-  const tell = fake ? -side : side, curl = clamp((shoot - 62) / 33, 0, 1), bend = (Math.random() < 0.75 ? -side : side) * (40 + curl * 240) * (0.6 + Math.random() * 0.4), top = 900 + keep * 6, R = 98 + keep * 0.28, depth = 2.9 + k * 0.3 - keep * 0.01; // better keepers read the flight sooner
+  const tell = fake ? -side : side, curl = shoot >= 84 && Math.random() < 0.7 ? clamp((shoot - 82) / 14, 0, 1) : 0, bend = curl ? (Math.random() < 0.65 ? -side : side) * (60 + curl * 120) * (0.75 + Math.random() * 0.25) : (Math.random() - 0.5) * 30, top = 900 + keep * 6, R = 98 + keep * 0.28, depth = 2.9 + k * 0.3 - keep * 0.01; // better keepers read the flight sooner
   let t = 0, want = { x: 720, y: 640 }, pos = { x: 720, y: 640 }, over = 0, result = null, off = null, last = performance.now(), out = null;
   const beaten = wide ? null : concede(fp, kit);
   fp.onpointermove = fp.onpointerdown = (e) => { const b = fp.getBoundingClientRect(); want = { x: clamp(((e.clientX - b.left) / b.width) * 1440, 150, 1290), y: clamp(((e.clientY - b.top) / b.height) * 900, 170, 780) }; };
@@ -311,7 +310,7 @@ function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall 
 
     // The ball grows as it comes closer, the way it would for a real keeper
     const e = f / (f + (1 - f) * depth), small = clamp(0.62 / z, 0.1, 0.36), sx = still ? 720 : px + size * 0.16 * sc, sy = (still ? ground : gy) - 54 * small;
-    let bx = sx + (target.x - sx) * e + bend * Math.sin(Math.PI * e), by = sy + (target.y - sy) * e - Math.sin(Math.PI * e) * 30, grow = small + (1.2 - small) * e, spin = still && !f ? 0 : t * 500 * (f > 0 ? 1 : 0.4);
+    let bx = sx + (target.x - sx) * e + bend * Math.sin(Math.PI * f), by = sy + (target.y - sy) * e - Math.sin(Math.PI * e) * 30, grow = small + (1.2 - small) * e, spin = still && !f ? 0 : t * 500 * (f > 0 ? 1 : 0.4);
     if (result) {
       over += dt;
       if (result === 'saved' && off) { bx = off.x + off.vx * over; by = off.y + off.vy * over + 900 * over * over; grow = 1.2 - Math.min(0.5, over * 0.6); }

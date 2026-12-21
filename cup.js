@@ -169,6 +169,9 @@ async function cupDraft() {
 /* ---------- screens ---------- */
 const CUP_ART = (h) => `<svg width="${h}" height="${h}" viewBox="0 0 120 120" aria-hidden="true" style="flex:none"><circle cx="60" cy="60" r="57" fill="#2B2F86" stroke="#FFD23F" stroke-width="4"/><circle cx="60" cy="60" r="27" fill="none" stroke="#3F46B4" stroke-width="54" stroke-dasharray="14.137"/><path d="M36 34H20Q20 60 44 62M84 34H100Q100 60 76 62" fill="none" stroke="#FFD23F" stroke-width="6" stroke-linecap="round"/><path d="M34 26H86Q88 70 60 74Q32 70 34 26Z" fill="#FFD23F" stroke="#8A6400" stroke-width="2.500"/><path d="M42 32H52Q50 56 56 68Q42 60 42 32Z" fill="#FFF0B0"/><path d="M55 72H65V86H55Z" fill="#E0AE12"/><path d="M42 86H78V97H42Z" fill="#FFD23F" stroke="#8A6400" stroke-width="2.500"/></svg>`;
 const clubName = (i) => (i === YOU ? esc(G.teams[0].name) : esc(CLUBS[i][0]));
+// Shorter names for the narrow bracket
+const SHORT = { 'Paris Saint-Germain': 'PSG', 'Manchester City': 'Man City', 'Manchester United': 'Man United', 'Borussia Dortmund': 'Dortmund', 'Atlético Madrid': 'Atlético', 'Bayern Munich': 'Bayern', 'Shakhtar Donetsk': 'Shakhtar', 'Slovan Bratislava': 'Slovan', 'PSV Eindhoven': 'PSV', 'Inter Milan': 'Inter', 'Galatasaray': 'Galatasaray', 'VfB Stuttgart': 'Stuttgart', 'Slavia Prague': 'Slavia', 'Aston Villa': 'Aston Villa', 'Club Brugge': 'Brugge' };
+const shortName = (i) => (i === YOU ? esc(G.teams[0].name) : esc(SHORT[CLUBS[i][0]] || CLUBS[i][0]));
 const mark = (i, h) => crest(i === YOU ? G.teams[0].badge : clubTag(i), h);
 const isMine = (k) => k.a === YOU || k.b === YOU;
 function tableHtml(cup) {
@@ -176,13 +179,16 @@ function tableHtml(cup) {
   const half = (list, from) => `<table class="league"><thead><tr><th></th><th></th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>${list.map((r, n) => { const at = from + n; return `<tr class="${r.i === YOU ? 'you ' : ''}${at <= 8 ? 'top' : at <= 24 ? 'mid' : 'low'}"><td class="at">${at}</td><td class="who"><span>${mark(r.i, 36)}${clubName(r.i)}</span></td><td>${r.w + r.d + r.l}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${gd(r)}</td><td><b>${points(r)}</b></td></tr>`; }).join('')}</tbody></table>`;
   return `<div class="row keys"><span class="key top">Top 8: round of 16</span><span class="key mid">9 to 24: knockout playoffs</span><span class="key low">25 to 36: out</span></div><div class="tables">${half(rows.slice(0, 18), 1)}${half(rows.slice(18), 19)}</div>`;
 }
-// Every round side by side, with the aggregate score in bold and the two legs beside it
+// Every round side by side: one club per line, the aggregate score on the right, and a small tag for extra time or penalties
 function bracketHtml(cup) {
   const rounds = [...cup.past, ...(cup.champion === null ? [cup.ko] : [])];
-  const side = (k, n) => { const i = [k.a, k.b][n], t = total(k)[n]; return `<div class="${k.win !== undefined && k.win !== i ? 'lost' : ''}">${i === undefined ? '' : mark(i, 31)}<span>${i === undefined ? '' : clubName(i)}</span>${k.legs.length > 1 ? `<i>${k.legs.map((l) => l[n]).join(' ')}</i>` : ''}<b>${k.legs.length ? t : ''}</b></div>`; };
+  const side = (k, n) => {
+    const i = [k.a, k.b][n], done = k.win !== undefined, won = done && k.win === i;
+    return `<div class="${done && !won ? 'lost' : ''}">${i === undefined ? '' : mark(i, 24)}<span title="${i === undefined ? '' : clubName(i)}">${i === undefined ? 'To be decided' : shortName(i)}</span>${won && (k.pens || k.extra) ? `<em>${k.pens ? 'PEN' : 'AET'}</em>` : ''}<b>${k.legs.length ? total(k)[n] : ''}</b></div>`;
+  };
   return `<div class="bracket">${ROUNDS.map((name, n) => {
     const r = rounds[n], list = r ? r.ties : Array(n ? 16 >> n : 8).fill({ legs: [] });
-    return `<section class="${n === 4 ? 'last' : ''}"><h3>${name}</h3><div>${n === 4 ? CUP_ART(150) : ''}${list.map((k) => `<div class="tie ${isMine(k) ? 'you' : ''}">${side(k, 0)}${side(k, 1)}${k.pens ? `<small>${clubName(k.win)} on penalties</small>` : k.extra ? '<small>After extra time</small>' : ''}</div>`).join('')}</div></section>`;
+    return `<section class="${n === 4 ? 'last' : ''}"><h3>${name}</h3><div>${n === 4 ? CUP_ART(150) : ''}${list.map((k) => `<div class="tie ${isMine(k) ? 'you' : ''} ${k.a === undefined ? 'tbd' : ''}" ${k.legs.length > 1 ? `title="Legs: ${k.legs.map((l) => l.join('-')).join(', ')}"` : ''}>${side(k, 0)}${side(k, 1)}</div>`).join('')}</div></section>`;
   }).join('')}</div>`;
 }
 // Each game is a small card with one club per line, so long names never wrap
