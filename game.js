@@ -233,8 +233,7 @@ async function pickLineup(T) {
     const slots = slotsFor(T.formation), who = (id) => T.squad.find((p) => p.id === id), subs = T.squad.filter((p) => !T.line.includes(p.id)), C = 62;
     const man = (p, s) => `<button data-v="p:${p.id}" aria-pressed="${sel === p.id}" aria-label="${esc(p.name)}, ${POS[p.pos]}, rated ${p.r}" style="display:flex;flex-direction:column;align-items:center;width:100px;border-radius:10px;${sel === p.id ? 'background:rgba(255,210,63,.55)' : ''}">${fig(62, p.num, T.kit, (s ? s.role : p.pos) === 'GK')}<span style="font:700 17px/20px var(--big);color:#fff;background:#10223F;border-radius:4px;padding:0 6px;white-space:nowrap">${esc(p.name)} ${p.r}</span>${s && s.role !== p.pos ? '<span style="background:#B4231A;color:#fff;border-radius:4px;font-size:13px;font-weight:600;padding:0 5px;margin-top:2px">Down 15</span>' : ''}</button>`;
     const v = await ask(`<div class="page setup" style="padding:32px 48px"><div class="row" style="justify-content:space-between"><div class="row">${crest(T.badge, 72)}<h1>${esc(T.name)}</h1></div><div class="row">${Object.keys(FORMATIONS).map((f) => `<button class="opt ${T.formation === f ? 'on' : ''}" data-v="f:${f}" aria-pressed="${T.formation === f}">${f}</button>`).join('')}</div></div>
-      <div class="row" style="gap:32px;align-items:stretch"><div class="half" style="position:relative;width:1010px;height:640px;border-radius:14px;overflow:hidden;border:4px solid #fff;background:#429E50 conic-gradient(#55B35F 25%,#429E50 0 50%,#55B35F 0 75%,#429E50 0) 0 0/${C * 2}px ${C * 2}px">
-        <svg width="1002" height="632" viewBox="0 0 1002 632" style="position:absolute;inset:0" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="4"><path d="M0 116H210V516H0M0 206H80V426H0"/><path d="M1002 216A100 100 0 0 0 1002 416"/></g></svg>
+      <div class="row" style="gap:32px;align-items:stretch"><div class="half whiteboard" style="position:relative;width:1010px;height:640px">${CORNERS}${BOARD_LINES(986, 616)}
         ${slots.map((s, i) => `<div style="position:absolute;left:${[0, 0, 250, 0, 0, 540, 0, 820][s.x] + 14}px;top:${s.y * 57 - 10}px">${man(who(T.line[i]), s)}</div>`).join('')}</div>
         <div class="sheet col grow benchbox" data-scroll="bench" style="padding:22px"><h2 style="font-size:34px">Bench</h2><div class="row men" style="justify-content:space-between;align-items:flex-start;gap:4px">${subs.map((p) => man(p)).join('')}</div><p class="mut">${sel ? 'Now choose who to swap him with.' : 'Select two players to swap them.'} Anyone out of position loses 15 from every stat.</p>${sel ? `<h3 style="font-size:30px;margin-top:8px">${esc(who(sel).name)}</h3><span class="mut">${POS[who(sel).pos]}</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${statHtml(statList(who(sel)))}</div>` : ''}<button class="gold" style="margin-top:auto" data-v="go">Kick off</button></div></div></div>`);
     const [k, x] = v.split(':');
@@ -353,7 +352,7 @@ function humanTurn() {
       if (!el || el.disabled) return;
       const { a, c, p: pid, b } = el.dataset, sel = ui.sel && byId(G, ui.sel), o = byId(G, m.owner);
      
-      if (a === 'menu') return menu(() => sync());
+      if (a === 'menu') return menu(() => sync(), () => { note = `${G.teams[me()].name} switch to ${G.teams[me()].formation}`; leave(); });
       if (a === 'end') return leave();
       if (m.actions <= 0) return;
       if (a === 'fire') { ui.mode = null; return leave(sel); }
@@ -379,10 +378,28 @@ function humanTurn() {
     };
   });
 }
-async function menu(back) {
+// The tactics board: pick a shape and see where everyone would stand
+const BOARD_LINES = (w, h) => { const k = w / 1002, y = (v) => (v * h) / 632; return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="position:absolute;inset:0" aria-hidden="true"><g fill="none" stroke="#14171C" stroke-width="3"><rect x="2" y="2" width="${w - 4}" height="${h - 4}"/><path d="M2 ${y(116)}H${210 * k}V${y(516)}H2M2 ${y(206)}H${80 * k}V${y(426)}H2"/><path d="M${210 * k} ${y(250)}A${95 * k} ${95 * k} 0 0 1 ${210 * k} ${y(382)}"/><path d="M${w - 2} ${y(216)}A${100 * k} ${100 * k} 0 0 0 ${w - 2} ${y(416)}"/><path d="M${w - 2} 2V${h - 2}"/></g><circle cx="${140 * k}" cy="${y(316)}" r="5" fill="#14171C"/><g stroke="#14171C" stroke-width="1.5"><rect x="2" y="${y(282)}" width="${18 * k}" height="${y(68)}" fill="none"/><path d="M2 ${y(282)}L${20 * k} ${y(350)}M${20 * k} ${y(282)}L2 ${y(350)}"/></g></svg>`; };
+const CORNERS = '<i class="wbc tl"></i><i class="wbc tr"></i><i class="wbc bl"></i><i class="wbc br"></i>';
+async function tactics(t) {
+  const T = G.teams[t];
+  let f = T.formation;
+  for (;;) {
+    const plan = reshape(G, t, f), W = 760, H = 480;
+    const v = await askOver(`<div class="box tactics" style="max-width:none;padding:28px 36px;gap:18px"><h2>Tactics</h2><div class="row">${Object.keys(FORMATIONS).map((k) => `<button class="opt ${f === k ? 'on' : ''}" data-v="f:${k}" aria-pressed="${f === k}">${k}</button>`).join('')}</div>
+      <div class="whiteboard" style="position:relative;width:${W}px;height:${H}px">${CORNERS}${BOARD_LINES(W - 24, H - 24)}${plan.map(({ p, s }) => `<div class="wbman" style="position:absolute;left:${[0, 0, 190, 0, 0, 420, 0, 620][s.x] + 14}px;top:${s.y * 43 - 18}px">${fig(52, p.num, T.kit, s.role === 'GK')}<span>${esc(p.name)}</span></div>`).join('')}</div>
+      <p class="mut" style="margin:0">Your players move into the new shape, up or back with the ball. It uses the rest of your turn.</p>
+      <div class="row"><button class="ghost" data-v="back">Back</button><button class="gold" data-v="go" ${f === T.formation ? 'disabled' : ''}>Switch to ${f}</button></div></div>`);
+    if (v === 'back') return false;
+    if (v === 'go') { reshape(G, t, f, true); return true; }
+    f = v.slice(2);
+  }
+}
+async function menu(back, reshaped = null) {
   const keep = stage.onclick; stage.onclick = null;
-  const v = await askOver(`<div class="box"><h2>Paused</h2><div class="col" style="width:340px"><button class="gold" data-v="back">Keep playing</button><button class="ghost" data-v="help">How to play</button><button class="ghost" data-v="night">${G.night ? 'Switch to day' : 'Switch to night'}</button><button class="ghost" data-v="sound">${sound ? 'Turn sound off' : 'Turn sound on'}</button><button class="ghost" data-v="quit">Save and quit</button></div></div>`);
+  const v = await askOver(`<div class="box"><h2>Paused</h2><div class="col" style="width:340px"><button class="gold" data-v="back">Keep playing</button>${reshaped ? '<button class="ghost" data-v="tactics">Tactics</button>' : ''}<button class="ghost" data-v="help">How to play</button><button class="ghost" data-v="night">${G.night ? 'Switch to day' : 'Switch to night'}</button><button class="ghost" data-v="sound">${sound ? 'Turn sound off' : 'Turn sound on'}</button><button class="ghost" data-v="quit">Save and quit</button></div></div>`);
   if (v === 'quit') { save(); return goHome(); }
+  if (v === 'tactics' && (await tactics(me()))) { stage.onclick = keep; return reshaped(); }
   if (v === 'help') await askOver(RULES);
   if (v === 'night') { G.night = !G.night; setNight(G.night); }
   if (v === 'sound') setSound(!sound);

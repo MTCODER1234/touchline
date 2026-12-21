@@ -62,6 +62,7 @@ function arc3(ctx, cam, c, r, from, to, keep, fill) {
 
 // The part of the stage that shows on this screen, which is wider than 1440 by 900 on wide screens
 function visibleBox() {
+  fit(); // the stage may still have the size of the screen before
   const r = stage.getBoundingClientRect(), k = r.width / 1440 || 1;
   const x0 = Math.max(-700, -r.left / k), y0 = Math.max(-500, -r.top / k), x1 = Math.min(2140, (innerWidth - r.left) / k), y1 = Math.min(1400, (innerHeight - r.top) / k);
   return { x0, y0, w: x1 - x0, h: y1 - y0, k };
@@ -76,14 +77,20 @@ function canvasFor(box, h = box.h) {
 
 // The cut-outs: SVG drawings turned into pictures once, then reused
 const SPRITES = new Map();
-function sprite(key, svg) {
+function sprite(key, svg, src = null) {
   if (SPRITES.has(key)) return SPRITES.get(key);
   const img = new Image();
-  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.includes('xmlns') ? svg : svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'));
+  img.src = src || 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.includes('xmlns') ? svg : svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'));
   const ready = (img.decode ? img.decode() : new Promise((go) => { img.onload = go; })).catch(() => {});
   const out = { img, ready };
   SPRITES.set(key, out);
   return out;
+}
+// A team's crest as a picture, for the banners: the real badge if the crests folder is there, otherwise the drawn one
+function crestSprite(b) {
+  if (!b) return null;
+  if (b.img && realCrests) return sprite('crest' + b.img, null, b.img);
+  return sprite('crest' + JSON.stringify(b), `<svg width="220" height="256" viewBox="-5 -4 110 128">${crestInner(b)}</svg>`);
 }
 const manSprite = (num, kit) => sprite(`man${num}${JSON.stringify(kit)}`, floatFig(200, num, kit));
 const ballSprite = () => sprite('ball', ballSvg(120));
@@ -92,61 +99,123 @@ const glovesSprite = (kit) => sprite(`gloves${JSON.stringify(kit)}`, gloves(kit)
 /* The stadium, drawn once per shot into pictures that are reused every frame:
    bg holds the sky, stands, still fans, ad boards and the pitch; crowd holds the fans who bounce, in two groups */
 const BRANDS = [['Fizzaroo', '#FF8A1F', '#fff'], ['Glidewing', '#1E7FC8', '#fff'], ['Wombat Burgers', '#7A3A12', '#FFE3B0'], ['Dotwise', '#001530', '#fff'], ['Boltzee', '#F9E11E', '#0C1226'], ['Kickaroo', '#E1261C', '#fff'], ['Snaplet', '#5B2BB5', '#fff']];
-function buildStadium(cam, box, { night, home, away }) {
-  const bg = canvasFor(box), ctx = bg.ctx, rnd = (() => { let s = 7; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
+function buildStadium(cam, box, { night, home, away, teams = null }) {
+  const bg = canvasFor(box), ctx = bg.ctx;
+  // A closed roof over everything, like a big modern stadium: pale steel by day, dark with lights at night
   const sky = ctx.createLinearGradient(0, box.y0, 0, box.y0 + box.h * 0.6);
-  sky.addColorStop(0, night ? '#02050F' : '#7FBCEB'); sky.addColorStop(1, night ? '#0B1838' : '#CFE8F8');
+  sky.addColorStop(0, night ? '#151C2E' : '#C3CCD6'); sky.addColorStop(1, night ? '#27324C' : '#E6EAEE');
   ctx.fillStyle = sky; ctx.fillRect(box.x0, box.y0, box.w, box.h);
-  if (night) { ctx.fillStyle = '#fff'; for (let i = 0; i < 90; i++) { ctx.globalAlpha = 0.3 + rnd() * 0.6; ctx.fillRect(box.x0 + rnd() * box.w, box.y0 + rnd() * box.h * 0.25, 2, 2); } ctx.globalAlpha = 1; }
 
-  // Stands: one behind the goal and one down each side, rising away from the pitch
-  const seat = night ? '#1A2440' : '#33507E', seat2 = night ? '#141C33' : '#2A4370', roof = night ? '#0A0F1F' : '#1E2F4E';
-  const behind = { a: (s) => v3(0, 0.9 + s * 21, 7 + s * 30), len: [-70, 70], dirx: 1 };
-  const left = { a: (s) => v3(-37 - s * 30, 0.9 + s * 21, 0), len: [-112, 37], dirx: 0 }, right = { a: (s) => v3(37 + s * 30, 0.9 + s * 21, 0), len: [-112, 37], dirx: 0 };
-  const opposite = { a: (s) => v3(0, 0.9 + s * 21, -112 - s * 30), len: [-70, 70], dirx: 1 }; // behind the far goal, seen from your own goal
-  const at = (st, s, l) => { const p = st.a(s); return st.dirx ? v3(l, p.y, p.z) : v3(p.x, p.y, l); };
-  for (const st of [behind, opposite, left, right]) {
-    poly3(ctx, cam, [at(st, 0, st.len[0]), at(st, 0, st.len[1]), at(st, 1, st.len[1]), at(st, 1, st.len[0])], seat);
-    for (let k = 1; k < 4; k++) { const a = k / 4 - 0.012, b = k / 4 + 0.012; poly3(ctx, cam, [at(st, a, st.len[0]), at(st, a, st.len[1]), at(st, b, st.len[1]), at(st, b, st.len[0])], seat2); }
-    const top = st.a(1), t2 = add3(top, v3(0, 5, st.dirx ? Math.sign(top.z) * 3 : 0));
-    poly3(ctx, cam, [at(st, 1, st.len[0]), at(st, 1, st.len[1]), st.dirx ? v3(st.len[1], t2.y, t2.z) : v3(t2.x, t2.y, st.len[1]), st.dirx ? v3(st.len[0], t2.y, t2.z) : v3(t2.x, t2.y, st.len[0])], roof);
+  // Each stand climbs in three tiers, split by bright ribbon boards, with a steel roof hanging over the top
+  const TIERS = [[0, 0.9, 11, 7.5, 12], [11, 9, 20, 15, 9], [20, 16.4, 31, 24, 11]]; // depth and height where each tier starts and ends, and rows of fans
+  const ends = [
+    { pt: (d, h, l) => v3(l, h, 7 + d), len: [-74, 74], team: 0 },
+    { pt: (d, h, l) => v3(l, h, -112 - d), len: [-74, 74], team: 1 },
+  ];
+  const sides = [
+    { pt: (d, h, l) => v3(-37 - d, h, l), len: [-112, 7], team: -1 },
+    { pt: (d, h, l) => v3(37 + d, h, l), len: [-112, 7], team: -1 },
+  ];
+  const seat = night ? '#17213D' : '#24365F', seat2 = night ? '#1D2A4C' : '#2C416F', wall = night ? '#0E1426' : '#3A4A66', steel = night ? '#2B3550' : '#D5DBE2', truss = night ? '#3E4A68' : '#9AA6B3';
+  const band = (st, d0, h0, d1, h1, fill, l0 = st.len[0], l1 = st.len[1]) => poly3(ctx, cam, [st.pt(d0, h0, l0), st.pt(d0, h0, l1), st.pt(d1, h1, l1), st.pt(d1, h1, l0)], fill);
+  // Words written along a board, as long as it faces the camera well enough to read
+  const words = (a, b, hgt, text, ink, font = 800) => {
+    let pa = cam.project(a), pb = cam.project(b);
+    if (pa.z < NEAR || pb.z < NEAR) return;
+    if (pb.x < pa.x) [pa, pb] = [pb, pa];
+    const s = (pa.s + pb.s) / 2, w = Math.hypot(pb.x - pa.x, pb.y - pa.y);
+    if (s * hgt < 5) return;
+    ctx.save(); ctx.translate((pa.x + pb.x) / 2, (pa.y + pb.y) / 2); ctx.rotate(Math.atan2(pb.y - pa.y, pb.x - pa.x));
+    ctx.fillStyle = ink; ctx.font = `${font} ${Math.min(s * hgt * 0.7, w / (text.length * 0.45))}px "Saira Extra Condensed", "Arial Narrow", sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 0, 0); ctx.restore();
+  };
+  const T = teams || [{ name: '', kit: home }, { name: '', kit: away }];
+  for (const st of [...ends, ...sides]) {
+    for (const [d0, h0, d1, h1] of TIERS) band(st, d0, h0, d1, h1, seat);
+    for (const [d0, h0, d1, h1] of TIERS) for (let k = 1; k < 4; k++) { const a = k / 4, d = d0 + (d1 - d0) * a, h = h0 + (h1 - h0) * a; band(st, d, h, d + 0.25, h + 0.17, seat2); }
+    // The ribbon boards between the tiers glow white with the names of the two clubs
+    [[11, 7.5, 9], [20, 15, 16.4]].forEach(([d, h0, h1], i) => {
+      band(st, d, h0, d, h1, night ? '#DDE6F5' : '#F4F6F9');
+      if (T[0].name) for (let l = st.len[0] + 6, j = i; l < st.len[1] - 6; l += 24, j++) words(st.pt(d - 0.05, (h0 + h1) / 2, l), st.pt(d - 0.05, (h0 + h1) / 2, l + 18), h1 - h0, T[j % 2].name.toUpperCase(), '#13245A', 700);
+    });
+    band(st, 31, 24, 31, 29.5, wall);
+    band(st, 31, 29.5, 2, 31.6, steel);
+    // Steel beams under the roof
+    ctx.strokeStyle = truss; ctx.lineWidth = 1.5;
+    for (let l = st.len[0]; l <= st.len[1]; l += 7) {
+      for (const [p, q] of [[st.pt(31, 29.5, l), st.pt(2, 31.6, l)], [st.pt(31, 29.5, l), st.pt(16, 30.6, l + 3.5)], [st.pt(16, 30.6, l + 3.5), st.pt(2, 31.6, l)]]) {
+        const a = cam.toCam(p), b = cam.toCam(q); if (a.z < NEAR || b.z < NEAR) continue;
+        const pa = cam.proj(a), pb = cam.proj(b); ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+      }
+    }
+    // A video ribbon hangs from the roof edge all the way round
+    band(st, 3, 27.4, 3, 30.2, '#0B1B4D');
+    if (T[0].name) for (let l = st.len[0] + 4, j = 0; l < st.len[1] - 4; l += 20, j++) words(st.pt(2.9, 28.8, l), st.pt(2.9, 28.8, l + 14), 2.8, T[j % 2].name.toUpperCase(), '#FFFFFF');
   }
-  // Floodlights on the roofs
-  for (const p of [v3(-45, 30, 40), v3(45, 30, 40), v3(-70, 28, -30), v3(70, 28, -30)]) {
-    const q = cam.project(p); if (q.z < NEAR) continue;
-    const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, 260);
-    g.addColorStop(0, night ? 'rgba(255,255,240,.55)' : 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g; ctx.fillRect(q.x - 260, q.y - 260, 520, 520);
-    ctx.fillStyle = '#fff'; for (let i = -1.5; i <= 1.5; i++) ctx.fillRect(q.x + i * q.s * 2.2 - q.s, q.y - q.s * 0.6, q.s * 1.8, q.s * 1.2);
+  // Lights along the roof edges
+  for (const st of [...ends, ...sides]) for (let l = st.len[0] + 6; l < st.len[1]; l += 10) {
+    const q = cam.project(st.pt(4, 31.2, l)); if (q.z < NEAR || q.s < 0.4) continue;
+    const g = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.s * 6);
+    g.addColorStop(0, night ? 'rgba(255,255,235,.85)' : 'rgba(255,255,255,.7)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(q.x - q.s * 6, q.y - q.s * 6, q.s * 12, q.s * 12);
   }
 
-  // Fans: a body and a head each, in rows up the stands. Two in five sit still, the rest bounce
+  // Banners the fans hold up: a long one across the front of each end with the club's name, and a giant flag with its crest
+  const banners = [];
+  ends.forEach((st, e) => {
+    const team = T[st.team], kit = team.kit;
+    banners.push({ st, d0: 0.5, d1: 2.4, l0: -20, l1: 20, draw: () => {
+      band(st, 0.5, 1.3, 2.4, 2.5, kit.c1, -20, 20);
+      if (team.name) words(st.pt(1.45, 1.9, -18), st.pt(1.45, 1.9, 18), 1.9, team.name.toUpperCase(), lightness(kit.c1) < 60 ? '#FFFFFF' : kit.c2 === '#FFFFFF' ? '#10223F' : kit.c2);
+    } });
+    banners.push({ st, d0: 12, d1: 18.5, l0: -9, l1: 9, draw: () => {
+      band(st, 12, 9.6, 18.5, 13.9, '#F4F6F8', -9, 9);
+      band(st, 12, 9.6, 13.2, 10.4, kit.c1, -9, 9); band(st, 17.3, 13.1, 18.5, 13.9, kit.c1, -9, 9);
+      const img = crestSprite(team.badge), q = cam.project(st.pt(15.25, 11.75, 0)), a = cam.project(st.pt(15.25, 11.75, -6)), b = cam.project(st.pt(15.25, 11.75, 6));
+      if (img && img.img.complete && img.img.naturalWidth && q.z > NEAR) { const h = Math.abs(cam.project(st.pt(12.6, 10, 0)).y - cam.project(st.pt(17.9, 13.5, 0)).y) * 0.9, w = Math.min(Math.abs(b.x - a.x), h * (img.img.naturalWidth / img.img.naturalHeight)); ctx.drawImage(img.img, q.x - w / 2, q.y - h / 2, w, h); }
+    } });
+  });
+  // Smaller flags with the crests down the sides
+  sides.forEach((st, si) => {
+    for (let i = 0; i < 6; i++) {
+      const team = T[(i + si) % 2], l = -100 + i * 18, d = 13 + (i % 2) * 6;
+      banners.push({ st, d0: d - 1.5, d1: d + 1.5, l0: l, l1: l + 6, draw: () => {
+        const h = 9 + (d - 11) * 0.66; band(st, d - 1.5, h - 1, d + 1.5, h + 1, team.kit.c1, l, l + 6);
+        const img = crestSprite(team.badge), q = cam.project(st.pt(d, h, l + 3)); if (!img || !img.img.complete || !img.img.naturalWidth || q.z < NEAR) return;
+        const sz = q.s * 1.9; ctx.drawImage(img.img, q.x - sz * 0.45, q.y - sz / 2, sz * 0.9, sz);
+      } });
+    }
+  });
+
+  // Fans: a body and a head each, in rows up every tier. Two in five sit still, the rest bounce. Each end is mostly its own club's colours
   const crowdTop = box.y0, layers = [0, 1].map(() => canvasFor(box));
-  const shirts = [home.c1, home.c1, home.c1, home.c2, away.c1, away.c1, away.c1, away.c2, night ? '#2B3756' : '#3D5682', night ? '#1F2A45' : '#2C4266'];
+  const grey = night ? '#2B3756' : '#3D5682', mix = (kit) => [kit.c1, kit.c1, kit.c1, kit.c2, grey];
   const skins = ['#F3CDAE', '#EBBB95', '#D9A077', '#A86B43', '#6E4329'];
   let n = 0, lowest = box.y0;
-  for (const st of [behind, opposite, left, right]) {
-    for (let row = 24; row >= 0; row--) {
-      const s = (row + 0.5) / 25;
-      for (let l = st.len[0]; l <= st.len[1]; l += 0.95) {
-        const base = at(st, s, l + (row % 2) * 0.5), q = cam.project(add3(base, v3(0, 0.55, 0)));
-        n++;
-        if (q.z < NEAR || q.s < 1.2 || q.x < box.x0 - 20 || q.x > box.x0 + box.w + 20 || q.y < box.y0 - 20 || q.y > box.y0 + box.h + 20) continue;
-        const g = (n * 7 + 3) % 5, c = g < 2 ? ctx : layers[g < 4 ? 0 : 1].ctx, w = q.s * 0.42, h = q.s * 0.34;
-        c.globalAlpha = 1 - s * (night ? 0.45 : 0.3); // rows further back fade into the stand
-        c.fillStyle = shirts[n % shirts.length]; c.fillRect(q.x - w / 2, q.y, w, h);
-        c.fillStyle = skins[(n * 3) % skins.length]; c.beginPath(); c.arc(q.x, q.y - q.s * 0.07, q.s * 0.14, 0, 7); c.fill();
-        if (n % 9 === 0) { c.strokeStyle = shirts[(n + 2) % shirts.length]; c.lineWidth = q.s * 0.09; c.beginPath(); c.moveTo(q.x - w * 0.4, q.y); c.lineTo(q.x - w * 0.7, q.y - q.s * 0.45); c.stroke(); }
-        c.globalAlpha = 1; lowest = Math.max(lowest, q.y + h);
+  for (const st of [...ends, ...sides]) {
+    const shirts = st.team < 0 ? [...mix(T[0].kit), ...mix(T[1].kit)] : [...mix(T[st.team].kit), ...mix(T[st.team].kit), T[1 - st.team].kit.c1];
+    const covered = banners.filter((b) => b.st === st);
+    for (let ti = TIERS.length - 1; ti >= 0; ti--) {
+      const [d0, h0, d1, h1, rows] = TIERS[ti];
+      for (let row = rows - 1; row >= 0; row--) {
+        const s = (row + 0.5) / rows, d = d0 + (d1 - d0) * s, h = h0 + (h1 - h0) * s;
+        for (let l = st.len[0]; l <= st.len[1]; l += 0.95) {
+          n++;
+          const ll = l + (row % 2) * 0.5;
+          if (covered.some((b) => d >= b.d0 && d <= b.d1 && ll >= b.l0 && ll <= b.l1)) continue;
+          const q = cam.project(add3(st.pt(d, h, ll), v3(0, 0.55, 0)));
+          if (q.z < NEAR || q.s < 1.2 || q.x < box.x0 - 20 || q.x > box.x0 + box.w + 20 || q.y < box.y0 - 20 || q.y > box.y0 + box.h + 20) continue;
+          const g = (n * 7 + 3) % 5, c = g < 2 ? ctx : layers[g < 4 ? 0 : 1].ctx, w = q.s * 0.42, hh = q.s * 0.34;
+          c.globalAlpha = 1 - (ti / 3) * (night ? 0.35 : 0.25);
+          c.fillStyle = shirts[n % shirts.length]; c.fillRect(q.x - w / 2, q.y, w, hh);
+          c.fillStyle = skins[(n * 3) % skins.length]; c.beginPath(); c.arc(q.x, q.y - q.s * 0.07, q.s * 0.14, 0, 7); c.fill();
+          if (n % 9 === 0) { c.strokeStyle = shirts[(n + 2) % shirts.length]; c.lineWidth = q.s * 0.09; c.beginPath(); c.moveTo(q.x - w * 0.4, q.y); c.lineTo(q.x - w * 0.7, q.y - q.s * 0.45); c.stroke(); }
+          c.globalAlpha = 1; lowest = Math.max(lowest, q.y + hh);
+        }
       }
     }
   }
-  // Team banners hung on the stand behind the goal
-  [[home, -16], [away, 6]].forEach(([kit, x0]) => {
-    const p = (x, s) => { const q = behind.a(s); return v3(x, q.y + 0.3, q.z - 0.3); };
-    poly3(ctx, cam, [p(x0, 0.2), p(x0 + 10, 0.2), p(x0 + 10, 0.33), p(x0, 0.33)], kit.c1);
-    for (let i = 0; i < 5; i++) poly3(ctx, cam, [p(x0 + 1 + i * 2, 0.2), p(x0 + 2 + i * 2, 0.2), p(x0 + 2 + i * 2, 0.33), p(x0 + 1 + i * 2, 0.33)], kit.c2);
-  });
+  banners.forEach((b) => b.draw());
 
   // The grass, mown in stripes, with a darker strip round the outside
   const g1 = night ? '#2E7A3D' : '#3F9A4E', g2 = night ? '#296E37' : '#378B45', out = night ? '#215A2D' : '#2F7A3C';
@@ -166,6 +235,7 @@ function buildStadium(cam, box, { night, home, away }) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(name, 0, 0); ctx.restore();
   };
   for (let x = -42, i = 0; x < 42; x += 6, i++) board(v3(x, 0, 4.6), v3(x + 6, 0, 4.6), i);
+  for (let x = -42, i = 2; x < 42; x += 6, i++) board(v3(x + 6, 0, -109.6), v3(x, 0, -109.6), i);
   for (let z = -100, i = 3; z < 4; z += 6, i++) { board(v3(-36, 0, z + 6), v3(-36, 0, z), i); board(v3(36, 0, z), v3(36, 0, z + 6), i + 2); }
 
   // The lines
@@ -175,6 +245,13 @@ function buildStadium(cam, box, { night, home, away }) {
   arc3(ctx, cam, v3(0, 0, -11), 9.15, Math.PI, Math.PI * 2, (p) => p.z < -16.5, W);
   arc3(ctx, cam, v3(0, 0, -52.5), 9.15, 0, Math.PI * 2, () => true, W);
   for (const z of [-11, -52.5]) { const q = cam.project(G(0, z)); if (q.z > NEAR) { ctx.fillStyle = W; ctx.beginPath(); ctx.ellipse(q.x, q.y, q.s * 0.16, q.s * 0.07, 0, 0, 7); ctx.fill(); } }
+  // The other goal, far away at the other end
+  ctx.strokeStyle = '#F7F9FC'; ctx.lineCap = 'round';
+  for (const [p, q] of [[v3(-POST, 0, -105), v3(-POST, BAR, -105)], [v3(POST, 0, -105), v3(POST, BAR, -105)], [v3(-POST, BAR, -105), v3(POST, BAR, -105)]]) {
+    const a = cam.project(p), b = cam.project(q); if (a.z < NEAR || b.z < NEAR) continue;
+    ctx.lineWidth = Math.max(1, 0.13 * a.s); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
   return { bg: bg.c, crowd: layers.map((l) => l.c), crowdH: Math.min(box.h, lowest - crowdTop + 30) };
 }
 

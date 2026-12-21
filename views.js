@@ -36,6 +36,7 @@ function buildScenery() {
   const key = JSON.stringify([stage.classList.contains('night'), G.teams.map((T) => [T.kit, T.badge])]);
   if (key === built) return;
   built = key; paintTeams(G.teams); scenery.innerHTML = ''; setScene('');
+  G.teams.forEach((T) => crestSprite(T.badge)); // load the crests for the banners early
 }
 // Moves one of the two sets the same way as the things in front of it
 function moveSet(id, move, ox, oy, down = 0) { document.getElementById(id).style.transform = `translate(${ox}px,${oy}px) ${move} translate(${-ox}px,${down - oy}px) scale(${1 / sharp})`; }

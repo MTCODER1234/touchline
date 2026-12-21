@@ -210,6 +210,25 @@ function doTackle(G, p) {
 }
 /* ---------- set pieces ---------- */
 // The closest empty square to c that passes the test
+// A new shape in the middle of a match: each man takes the slot that suits him best.
+// With apply, they move into it, up or back with the ball, and the rest of the turn is used up
+function reshape(G, t, f, apply = false) {
+  const slots = slotsFor(f), free = onPitch(G, t).filter((p) => !isOut(G, p)), plan = [];
+  const pick = (s) => { for (const test of [(p) => p.pos === s.role && p.role === s.role, (p) => p.pos === s.role, (p) => p.role === s.role, () => true]) { const i = free.findIndex(test); if (i >= 0) return free.splice(i, 1)[0]; } return null; };
+  for (const gk of [true, false]) slots.forEach((s, i) => { if ((s.role === 'GK') === gk) { const p = pick(s); if (p) plan.push({ p, i, s }); } });
+  if (!apply) return plan;
+  const m = G.match, T = G.teams[t], ball = byId(G, m.owner) || { x: 8 }, rel = (x) => (t ? 16 - x : x), shift = clamp(Math.round((rel(ball.x) - 6) * 0.5), -1, 4);
+  T.formation = f;
+  for (const { p, i, s } of plan) { p.slot = i; p.role = s.role; T.line[i] = p.id; }
+  for (const { p, s } of plan) {
+    if (p.id === m.owner || s.role === 'GK') continue;
+    const x = clamp(s.x + shift, 1, 14), want = { x: t ? 16 - x : x, y: s.y }, was = { x: p.x, y: p.y };
+    p.x = p.y = -9; // off the board for a moment, so his own square counts as free
+    Object.assign(p, freeSpot(G, want) || was);
+  }
+  m.actions = 0;
+  return plan;
+}
 function freeSpot(G, c, ok = () => true) {
   let best = null;
   for (let x = 0; x < COLS; x++) for (let y = 0; y < ROWS; y++) if (!at(G, x, y) && ok({ x, y }) && (!best || dist({ x, y }, c) < dist(best, c))) best = { x, y };
@@ -371,7 +390,9 @@ function botAction(G) {
       }
     }
   }
-  return options.sort((a, b) => b.v - a.v)[0] || { t: 'end' };
+  // At a restart the ball has to be played, so ending the turn or running is off the table
+  const pick = m.mustPass === t ? options.filter((x) => ['pass', 'lob', 'shoot'].includes(x.t)) : options;
+  return (pick.length ? pick : options).sort((a, b) => b.v - a.v)[0] || { t: 'end' };
 }
 const near = (cells, p, n) => cells.filter((c) => dist(c, p) <= n);
 
