@@ -43,11 +43,11 @@ svg { display:block; }
 .fans.f1 { animation-duration:.5s; animation-delay:-.21s; }
 @keyframes fans { from { transform:translateY(1px); } to { transform:translateY(-3px); } }
 .ads { position:absolute; height:20px; overflow:hidden; transform-origin:0 0; pointer-events:none; }
-.ads svg { position:absolute; left:0; top:0; will-change:transform; animation:roll 34s linear infinite; }
-.ads svg.back { animation-direction:reverse; }
+.ads > svg { position:absolute; left:0; top:0; will-change:transform; animation:roll 34s linear infinite; }
+.ads > svg.back { animation-direction:reverse; }
 @keyframes roll { to { transform:translateX(var(--loop)); } }
 .cheer .fans { animation-duration:.22s; }
-@media (prefers-reduced-motion: reduce) { .fans, .ads svg { animation:none; } }
+@media (prefers-reduced-motion: reduce) { .fans, .ads > svg { animation:none; } }
 .phone.pitch #stage>.ads { display:none; }
 .corner { right:16px; top:16px; z-index:9; min-height:44px; padding:0 14px; border-radius:10px; background:var(--panel); color:var(--ink); font-size:15px; font-weight:600; }
 
