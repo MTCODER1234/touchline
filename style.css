@@ -271,3 +271,22 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .var .verdict { position:absolute; left:0; right:0; bottom:0; padding:24px 0 26px; text-align:center; visibility:hidden; transform:translateY(100%); } .var .verdict strong { display:block; font:800 112px/1.08 var(--big); } .var .verdict span { font-size:25px; font-weight:600; }
 .var .yes { background:#14833F; } .var .no { background:#C9281C; } .var.done .verdict { visibility:visible; transform:none; transition:transform .35s cubic-bezier(.2,1.3,.5,1); } .var.done .scan, .var.done .check { display:none; } .var.done .man span { visibility:hidden; }
 .var.done .replay { transform:translateY(-40px) scale(1.1); transition:transform .35s ease-out; }
+
+/* Home: a dark band on the left for the menu, the two kits facing off on the right */
+.homefade { left:-1500px; top:-1500px; width:2500px; height:3900px; pointer-events:none; background:linear-gradient(90deg, rgba(5,10,28,.9) 82%, rgba(5,10,28,.55) 90%, rgba(5,10,28,0) 98%); }
+.tagline { margin:0; color:#C9D6F0; font-size:21px; font-weight:600; letter-spacing:.02em; }
+.home ~ .menu .settings { display:flex; flex-direction:column; gap:8px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.14); border-radius:18px; padding:10px; }
+.home ~ .menu .seg { background:rgba(0,0,0,.28); } .home ~ .menu .seg button { color:#C9D6F0; min-height:46px; } .home ~ .menu .seg .on { background:#fff; color:#10223F; } .home ~ .menu .seg button:hover:not(.on) { background:rgba(255,255,255,.12); }
+.home ~ .menu .links>* { flex:1; } .home ~ .menu .links #install:empty { display:none; } .home ~ .menu .links #install>* { width:100%; }
+.home ~ .hero { animation:float 2.6s ease-in-out infinite alternate; will-change:transform; } .home ~ .hero.two { animation-delay:-1.3s; } @keyframes float { to { transform:translateY(-12px); } }
+.home ~ .vs { left:1042px; top:640px; transform:translate(-50%,-50%); width:84px; height:84px; border-radius:50%; background:#FFD23F; color:#10223F; display:flex; align-items:center; justify-content:center; font-size:40px; box-shadow:0 6px 0 #C08F00, 0 0 0 6px rgba(255,255,255,.25); z-index:2; }
+.phone .home ~ .vs, .phone .tagline, .phone .homefade { display:none; }
+@media (prefers-reduced-motion: reduce) { .home ~ .hero { animation:none; } }
+/* Fill the whole screen: backgrounds carry on past the edges of the 1440 by 900 game area */
+:root:not(.phone) #stage, :root:not(.phone) #scenery { overflow:visible; }
+:root:not(.phone) .fp.home { overflow:visible; }
+:root:not(.phone) .page::before { content:''; position:absolute; inset:-1440px; z-index:-1; background:conic-gradient(var(--g1) 25%,var(--g2) 0 50%,var(--g1) 0 75%,var(--g2) 0) 0 0/180px 180px; filter:brightness(.5); pointer-events:none; }
+:root:not(.phone) .cup::before { background:#090D3D; filter:none; }
+:root:not(.phone) .aside::before { content:''; position:absolute; left:0; right:-1500px; top:-1500px; bottom:-1500px; z-index:-1; background:var(--panel); pointer-events:none; }
+:root:not(.phone) .over { box-shadow:0 0 0 3000px rgba(4,16,14,.78); } :root:not(.phone) .var { box-shadow:0 0 0 3000px rgba(3,8,22,.86); }
+.phone .home ~ .menu .settings { background:rgba(8,14,36,.9); padding:8px; gap:6px; } .phone .home ~ .menu .seg button { min-height:40px; }

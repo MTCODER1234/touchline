@@ -115,7 +115,8 @@ function boardArt() {
   ads.splice(3, 0, [0, DOTWISE_AD]);
   const loop = ads.length * 141.4, row = [...ads, ...ads].map(([, a], k) => a.replace('<svg y="0"', `<svg x="${(k * 141.4).toFixed(1)}" y="0"`)).join('');
   const strip = (css, dir) => `<div class="ads" style="${css}"><svg width="${loop * 2}" height="20" class="${dir}" style="--loop:${-loop}px" aria-hidden="true">${row}</svg></div>`;
-  boardCache = `${open}<defs>${defs}</defs>${below}</svg>${layer(0)}${layer(1)}${open}${above}</svg>
+  const wide = open.replace('style="', 'style="overflow:visible;'); // the stands carry on past the edges on wide screens
+  boardCache = `${wide}<defs>${defs}</defs><rect x="-1500" y="-1500" width="4160" height="3900" fill="#C3D0DE"/>${below}</svg>${layer(0)}${layer(1)}${wide}${above.replace('d="M0 0H1160V900H0Z', 'd="M-1500 -1500H2660V2400H-1500Z')}</svg>
     ${strip('left:156px;top:106px;width:848.4px', 'go')}${strip('left:156px;top:774px;width:848.4px', 'back')}
     ${strip('left:116px;top:732px;width:564px;transform:rotate(-90deg)', 'go')}${strip('left:1044px;top:168px;width:564px;transform:rotate(90deg)', 'go')}`;
   return boardCache;
