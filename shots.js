@@ -50,41 +50,6 @@ function drawNet(canvas, { x: cx, y: cy }, t) {
   c.strokeStyle = '#FFD23F'; c.lineWidth = 16; c.lineJoin = 'round'; c.beginPath(); c.moveTo(375, 483); c.lineTo(375, 250); c.lineTo(1065, 250); c.lineTo(1065, 483); c.stroke();
   c.globalAlpha = 1;
 }
-// When you concede, the camera cuts to the front of the goal so you see the ball hit the net behind you
-// It is built before the shot and kept invisible, so there is no hitch when the ball goes in
-function concede(fp, kit) {
-  // Built before the shot, so the cut is instant: a camera out on the pitch looking back at your goal
-  const s = session, cut = document.createElement('canvas'), cam = camera3(v3(0.8, 1.9, -10.5), v3(0, 1.0, 0.6), 1150, 720, 430), box = visibleBox();
-  const px = Math.min(box.k * (devicePixelRatio || 1), 2600 / box.w), ctx = cut.getContext('2d');
-  cut.className = 'abs'; Object.assign(cut.style, { left: box.x0 + 'px', top: box.y0 + 'px', width: box.w + 'px', height: box.h + 'px', opacity: 0.002, pointerEvents: 'none' });
-  cut.width = Math.ceil(box.w * px); cut.height = Math.ceil(box.h * px);
-  const kits = G ? [G.teams[0].kit, G.teams[1].kit] : [kit, kit], scene = buildStadium(cam, box, { night: stage.classList.contains('night'), home: kits[0], away: kits[1] });
-  const bSpr = ballSprite(), gSpr = glovesSprite(kit);
-  fp.insertBefore(cut, fp.querySelector('.tag'));
-  return (target) => {
-    // The keeper's view looks out of the goal, so left and right swap
-    const spot = { x: 720 - (target.x - 720) * 0.58, y: 285 + (target.y - 220) * 0.32 }, end = beatenAt(spot, 720, 415), start = performance.now();
-    const hit = v3(clamp((spot.x - 720) / PPM, -3.4, 3.4), clamp((480 - spot.y) / PPM, 0.2, 2.3), 0), glove = v3((end.x - 720) / PPM, (480 - end.y) / PPM, -0.3), tilt = clamp((spot.x - 720) * 0.12, -35, 35);
-    cut.style.opacity = 1; for (const id of ['cam', 'arms', 'hands']) document.getElementById(id).style.opacity = 0;
-    (function tick(now) {
-      if (s !== session || !cut.isConnected) return;
-      const t = Math.max(0, (now - start) / 1000 - 0.18), fly = Math.min(1, Math.max(0, now - start) / 180), zoom = 1.05 + (calm.matches ? 0 : 0.2 * Math.min(1, t / 1.5));
-      const P = fly < 1 ? lerp3(v3(hit.x * 0.6, hit.y * 0.7 + 0.3, -2.5), hit, fly) : v3(hit.x, hit.y + (0.11 - hit.y) * dropTo(t), Math.min(1.5, t * 7));
-      ctx.setTransform(px, 0, 0, px, -box.x0 * px, -box.y0 * px);
-      const mid = cam.project(v3(0, 1.1, 0));
-      ctx.save(); ctx.translate(mid.x, mid.y); ctx.scale(zoom, zoom); ctx.translate(-mid.x, -mid.y);
-      ctx.drawImage(scene.bg, box.x0, box.y0, box.w, box.h);
-      const hop = (k) => (calm.matches ? 0 : Math.max(0, Math.sin(t * (11 + k * 2) + k * 2)) * 3);
-      scene.crowd.forEach((c, k) => ctx.drawImage(c, 0, 0, c.width, c.height * (scene.crowdH / box.h), box.x0, box.y0 - hop(k), box.w, scene.crowdH));
-      drawNet3(ctx, cam, fly < 1 ? null : hit, t);
-      const ball = () => { const q = cam.project(P); if (q.z < NEAR || !bSpr.img.complete) return; const r = q.s * 0.17; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(t * 5); ctx.drawImage(bSpr.img, -r, -r, 2 * r, 2 * r); ctx.restore(); };
-      const gloves3 = () => { const q = cam.project(glove); if (q.z < NEAR || !gSpr.img.complete) return; const w = q.s * 0.95; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate((tilt * Math.PI) / 180); ctx.drawImage(gSpr.img, -w / 2, -w / 2, w, w); ctx.restore(); };
-      ball(); drawPosts3(ctx, cam); gloves3();
-      ctx.restore();
-      requestAnimationFrame(tick);
-    })(start);
-  };
-}
 function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read = null, still = false, wall = false, title = 'One on one', spot = null, others = [], crowd = null }) {
   // Paper 3D: the camera stands behind the shooter on the line from the ball to the goal, wherever he is on the pitch
   const s = session, pen = still && !wall, S = VIEW[Math.min(d, 7)];
@@ -319,91 +284,100 @@ function glove(colour) {
 // Taller posts, so the camera can tilt without showing where they end
 ART.frame = ART.frame.replaceAll('M106 900V110H1334V900', 'M106 1020V110H1334V1020').replace('style="', 'style="overflow:visible;');
 const groundAt = (z) => 330 + 620 / z;
-// Other players stand further up the pitch, small with distance. At a penalty they wait outside the box
-function others(pen, wall, num, kit, rivalKit, ox = 0) {
-  const spots = pen ? [[-520, 9, 1], [-380, 10.5, 0], [-250, 9.5, 1], [300, 10, 1], [430, 9, 0], [560, 10.5, 1]] : wall ? [[-560, 7.5, 1], [400, 9, 0], [540, 6.5, 1], [250, 11, 1]] : [[-470, 6, 0], [-260, 9.5, 1], [360, 7.5, 1], [540, 5, 0], [150, 11, 0]];
-  const nums = [2, 3, 4, 5, 6, 7, 8, 10, 11, 14, 17, 19].filter((n) => n !== num);
-  return spots.filter(([x]) => Math.abs(x - ox) > 160).map(([x, z, theirs], i) => { const size = 600 / z; return `<div class="abs idle" style="--d:${-i * 0.37}s;left:${720 + x - size / 2}px;top:${groundAt(z) - size * 0.93}px">${floatFig(size, nums[(i * 5) % nums.length], theirs ? rivalKit : kit)}</div>`; }).join('');
-}
-function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall = false, still = wall, title = 'You’re in goal', angle = 0 }) {
-  // A penalty is taken from the spot, so he stands as far back as the spot on the grass
-  const pen = still && !wall, s = session, z = pen ? 3.2 : clamp(d, 1.5, 8), ox = pen ? 0 : clamp(angle * 520, -440, 440), ground = groundAt(z), size = clamp(600 / z, 96, 380), k = Math.min(d, 7), o = edge(kit);
-  buildScenery(); setScene('behind');
-  stage.innerHTML = `<div class="fp" id="fp" tabindex="0" aria-label="You are in goal. Move your gloves with the mouse, a finger or the arrow keys" style="cursor:none"><div class="abs" id="cam" style="inset:0;transform-origin:720px 900px;will-change:transform">
-      ${others(pen, wall, shooter.num, kit, rivalKit, ox)}
-      <div class="abs${still ? '' : ' run'}" id="man" style="left:${720 + ox - size / 2}px;top:${ground - size * 0.93}px;transform-origin:50% 93%">${floatFig(size, shooter.num, rivalKit)}</div>
-      ${wall ? `<div class="abs" style="left:${350 + ox * 0.55}px;top:${ground - 40}px;display:flex">${[4, 6, 3].map((n) => `<span style="width:96px;display:flex;justify-content:center">${floatFig(158, n, kit)}</span>`).join('')}</div>` : ''}
-      <div class="abs" id="shade" style="left:666px;top:0;width:108px;height:30px;border-radius:50%;background:#04101F;opacity:.4"></div>
-      <div class="abs" id="shotball" style="left:666px;top:0;width:108px;height:108px">${ballSvg(108)}</div>${ART.frame}</div>
-    <svg class="abs" id="arms" width="1440" height="900" style="left:0;top:0;pointer-events:none" aria-hidden="true"><g stroke-linecap="round"><path id="armL" stroke="${o}" stroke-width="84"/><path id="armL2" stroke="${kit.c1}" stroke-width="74"/><path id="armR" stroke="${o}" stroke-width="84"/><path id="armR2" stroke="${kit.c1}" stroke-width="74"/></g></svg>
-    <div class="abs" id="hands" style="left:560px;top:430px;width:320px;height:180px;pointer-events:none"><svg id="gloves" width="320" height="180" viewBox="0 0 320 180" style="overflow:visible" aria-hidden="true"><g transform="translate(156 8) scale(-1 1) rotate(8 66 100)">${glove(kit.c1)}</g><g transform="translate(164 8) rotate(8 66 100)">${glove(kit.c1)}</g></svg></div>
+function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall = false, still = wall, title = 'You’re in goal', spot = null, others = [], crowd = null }) {
+  // Paper 3D, seen from behind your goal: the net is in front of you, your gloves stand on the line, and the shooter is out where he is on the board
+  const s = session, pen = still && !wall, k = Math.min(d, 7);
+  const at = pen ? { x: 0, z: -11 } : spot || { x: 0, z: -(2.6 + d * 5.8) };
+  const B0 = v3(at.x, 0.11, at.z), dir = norm3(v3(-at.x, 0, -at.z)), right = norm3(cross3(v3(0, 1, 0), dir)), far = Math.hypot(at.x, at.z);
+  const cam = camera3(v3(0, 1.75, 5.6), v3(at.x * 0.15, 0.95, -12), 1000, 720, 390);
+  const man0 = sub3(sub3(B0, mul3(dir, 0.6)), mul3(right, 0.45)); man0.y = 0;
+  const wallAt = wall ? Math.min(9.15, far * 0.45) : 0, wallC = add3(B0, mul3(dir, wallAt)); wallC.y = 0;
+  setScene('');
+  stage.innerHTML = `<div class="fp v3" id="fp" tabindex="0" aria-label="You are in goal. Move your gloves with the mouse, a finger or the arrow keys" style="cursor:none"><canvas class="abs" id="view3d" aria-hidden="true"></canvas>
     ${tag('left', esc(shooter.name), 'Shooting', shoot, 'var(--hot)')}${tag('right', esc(keeper.name), 'Keeping', keep, 'var(--cool)')}
     <div id="msg">${head(title, still ? 'Wait for his run up, then follow the ball. He may fake one way' : 'Follow the ball with your gloves. He may fake one way first')}</div></div>`;
-  fillCrests();
-  const $ = (id) => document.getElementById(id), fp = $('fp');
-  const fake = Math.random() < ({ Easy: 0.3, Medium: 0.5, Hard: 0.7 }[level] || 0.5), run = (still ? 2.3 : 1.7) + Math.random() * 0.8, jog = still ? 1.1 : run; // when he strikes it, and how long he runs before that
+  const $ = (id) => document.getElementById(id), fp = $('fp'), view = $('view3d');
+  const box = visibleBox(), px = Math.min(box.k * (devicePixelRatio || 1), 2600 / box.w), ctx = view.getContext('2d');
+  Object.assign(view.style, { left: box.x0 + 'px', top: box.y0 + 'px', width: box.w + 'px', height: box.h + 'px' });
+  view.width = Math.ceil(box.w * px); view.height = Math.ceil(box.h * px);
+  const scene = buildStadium(cam, box, { night: stage.classList.contains('night'), home: crowd?.[0] || kit, away: crowd?.[1] || rivalKit });
+  const him = manSprite(shooter.num, rivalKit), bSpr = ballSprite(), gSpr = glovesSprite(kit);
+  const wallMen = wall ? [4, 6, 3].map((n, i) => ({ spr: manSprite(n, kit), p: add3(wallC, mul3(right, (i - 1) * 0.62)) })) : [];
+  const rest = others.map((o) => ({ spr: manSprite(o.num, o.kit), p: v3(o.x, 0, o.z), bob: Math.random() * 6 })).filter(({ p }) => {
+    if (pen && Math.abs(p.x) < 20.5 && p.z > -17.5) p.z = -18 - Math.random() * 4;
+    return Math.hypot(p.x - B0.x, p.z - B0.z) > 2.5 && Math.hypot(p.x - wallC.x, p.z - wallC.z) > 2;
+  });
+  // The shot, worked out the same way as before: goal pixels become metres on the goal line (the old goal was 1228 by 670 on screen)
+  const fake = Math.random() < ({ Easy: 0.3, Medium: 0.5, Hard: 0.7 }[level] || 0.5), run = (still ? 2.3 : 1.7) + Math.random() * 0.8, jog = still ? 1.1 : run;
   const T = FLIGHT[k] * pace(shoot - 3) + ({ Easy: 0.12, Hard: -0.06 }[level] || 0);
   const side = Math.random() < 0.5 ? -1 : 1, spread = ((100 - shoot) * 2 + d * 12) * (Math.random() + Math.random() - 1);
   const wide = Math.random() < 0.04 + d * 0.025 + (90 - shoot) * 0.004;
-  const target = wide ? { x: side < 0 ? 30 : 1410, y: 220 + Math.random() * 300 } : { x: clamp(720 + side * (90 + Math.pow(Math.random(), 0.7) * 400) + spread, 200, 1240), y: 220 + Math.random() * 480 };
-  const tell = fake ? -side : side, curl = shoot >= 84 && Math.random() < 0.7 ? clamp((shoot - 82) / 14, 0, 1) : 0, bend = curl ? (Math.random() < 0.65 ? -side : side) * (60 + curl * 120) * (0.75 + Math.random() * 0.25) : (Math.random() - 0.5) * 30, top = 900 + keep * 6, R = 98 + keep * 0.28, depth = 2.9 + k * 0.3 - keep * 0.01; // better keepers read the flight sooner
-  let t = 0, want = { x: 720, y: 640 }, pos = { x: 720, y: 640 }, over = 0, result = null, off = null, last = performance.now(), out = null;
-  const beaten = wide ? null : concede(fp, kit);
-  fp.onpointermove = fp.onpointerdown = (e) => { const b = fp.getBoundingClientRect(); want = { x: clamp(((e.clientX - b.left) / b.width) * 1440, 150, 1290), y: clamp(((e.clientY - b.top) / b.height) * 900, 170, 780) }; };
-  fp.onkeydown = (e) => { const v = { ArrowLeft: [-170, 0], ArrowRight: [170, 0], ArrowUp: [0, -130], ArrowDown: [0, 130] }[e.key]; if (v) { e.preventDefault(); want = { x: clamp(want.x + v[0], 150, 1290), y: clamp(want.y + v[1], 170, 780) }; } };
-  const place = (id, x, y, sc, extra = '') => { $(id).style.transform = `translate(${x - 720}px,${y}px) scale(${sc})${extra}`; };
+  const tpx = wide ? { x: side < 0 ? 30 : 1410, y: 220 + Math.random() * 300 } : { x: clamp(720 + side * (90 + Math.pow(Math.random(), 0.7) * 400) + spread, 200, 1240), y: 220 + Math.random() * 480 };
+  const PX = 1228 / 7.32, E = v3(-(tpx.x - 720) / PX, (780 - tpx.y) / (670 / BAR), 0); // screen right is the keeper's right, which is minus x seen from the pitch
+  const tell = fake ? -side : side, curl = shoot >= 84 && Math.random() < 0.7 ? clamp((shoot - 82) / 14, 0, 1) : 0;
+  const bend = (curl ? (Math.random() < 0.65 ? -side : side) * (60 + curl * 120) * (0.75 + Math.random() * 0.25) : (Math.random() - 0.5) * 30) / PX;
+  const top = (900 + keep * 6) / PX, R = (98 + keep * 0.28) / PX, arc = 0.3 + far / 50;
+  let t = 0, want = v3(0, 1.0, -0.3), pos = v3(0, 1.0, -0.3), over = 0, result = null, off = null, last = performance.now(), out = null, flash = 0;
+  const aimAt = (e) => { const b = fp.getBoundingClientRect(), sx = ((e.clientX - b.left) / b.width) * 1440, sy = ((e.clientY - b.top) / b.height) * 900, g = cam.onGoal(sx, sy); if (g.ok) want = v3(clamp(g.x, -4.3, 4.3), clamp(g.y, 0.15, 2.9), -0.3); };
+  fp.onpointermove = fp.onpointerdown = aimAt;
+  fp.onkeydown = (e) => { const v = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 0.75], ArrowDown: [0, -0.75] }[e.key]; if (v) { e.preventDefault(); want = v3(clamp(want.x + v[0], -4.3, 4.3), clamp(want.y + v[1], 0.15, 2.9), -0.3); } };
+  // Where the ball is part way through: it bends and rises, then arrives at E on the goal line
+  const ballAt = (f) => { const P = lerp3(B0, E, f), w = Math.sin(Math.PI * f); return add3(P, v3(right.x * bend * w, arc * w * (1 - E.y / 4), right.z * bend * w)); };
   function tick(now) {
     if (s !== session || !fp.isConnected) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
     // Gloves ease towards the pointer, up to a top speed, so they feel quick but not glued to it
-    if (!result) {
-      const gx = want.x - pos.x, gy = want.y - pos.y, gap = Math.hypot(gx, gy), go = Math.min(gap * (1 - Math.exp(-dt * 20)), top * dt);
-      if (gap > 0.5) { pos.x += (gx / gap) * go; pos.y += (gy / gap) * go; }
-    }
-    const lean = (pos.x - 720) / 570;
-    $('hands').style.transform = `translate(${pos.x - 720}px,${pos.y - 520}px) rotate(${lean * 16}deg)`;
-    for (const [id, dir] of [['armL', -1], ['armR', 1]]) {
-      const a = (lean * 16 * Math.PI) / 180, hx = pos.x + dir * 82 * Math.cos(a) - 74 * Math.sin(a), hy = pos.y + 74 * Math.cos(a) + dir * 82 * Math.sin(a), sx = 720 + dir * 210 + lean * 260;
-      const path = `M${hx} ${hy}Q${(hx + sx) / 2 + dir * 60} ${(hy + 960) / 2 + 30} ${sx} 980`;
-      $(id).setAttribute('d', path); $(id + '2').setAttribute('d', path); $(id).style.fill = $(id + '2').style.fill = 'none';
-    }
-    const view = calm.matches ? '' : `translate(${-lean * 34}px,${(520 - pos.y) * 0.04}px) rotate(${lean * -1.6}deg) scale(1.06)`;
-    if (result !== 'goal' || $('cam').style.opacity !== '0') { $('cam').style.transform = view; moveSet('behind', view, 720, 900, -12); }
-
-    // Run up: he jogs in, then leans. A fake leans away from where the ball will go
-    const f = clamp((t - run) / T, 0, 1), near = clamp((t - run + jog) / jog, 0, 1), running = near > 0 && t < run, zt = z + (1 - near) * 1.5, sc = z / zt, gy = groundAt(zt);
-    const late = clamp((t - run + 0.5) / 0.32, 0, 1), px = 720 + (still ? -size * 0.16 - (1 - near) * 50 : (1 - near) * -tell * 60) + tell * late * size * 0.14;
-    $('man').style.transform = `translate(${px - 720}px,${gy - ground - (running ? Math.abs(Math.sin(t * 15)) * size * 0.02 : 0)}px) scale(${sc}) rotate(${tell * late * 11}deg)`;
-    if (still && running) $('man').classList.add('run');
-    if (t >= run && !$('man').classList.contains('kick')) { $('man').classList.remove('run'); $('man').classList.add('kick'); }
-
-    // The ball grows as it comes closer, the way it would for a real keeper
-    const e = f / (f + (1 - f) * depth), small = clamp(0.62 / z, 0.1, 0.36), sx = (still ? 720 : px + size * 0.16 * sc) + ox, sy = (still ? ground : gy) - 54 * small;
-    let bx = sx + (target.x - sx) * e + bend * Math.sin(Math.PI * f), by = sy + (target.y - sy) * e - Math.sin(Math.PI * e) * 30, grow = small + (1.2 - small) * e, spin = still && !f ? 0 : t * 500 * (f > 0 ? 1 : 0.4);
+    if (!result) { const g = sub3(want, pos), gap = Math.hypot(g.x, g.y), go = Math.min(gap * (1 - Math.exp(-dt * 20)), top * dt); if (gap > 0.005) pos = add3(pos, mul3(g, go / gap)); }
+    // Run up, then the strike. A fake leans away from where the ball will go
+    const f = clamp((t - run) / T, 0, 1), near = clamp((t - run + jog) / jog, 0, 1), running = near > 0 && t < run, late = clamp((t - run + 0.5) / 0.32, 0, 1);
+    const manAt = add3(sub3(man0, mul3(dir, (1 - near) * 1.6)), mul3(right, -tell * late * 0.25)); manAt.y = running ? Math.abs(Math.sin(t * 15)) * 0.06 : 0;
+    let P = t < run ? B0 : ballAt(f), spin = t < run ? 0 : t * 9;
     if (result) {
       over += dt;
-      if (result === 'saved' && off) { bx = off.x + off.vx * over; by = off.y + off.vy * over + 900 * over * over; grow = 1.2 - Math.min(0.5, over * 0.6); }
-      else if (result === 'saved') { bx = pos.x; by = pos.y + 16; grow = 1.1; spin = 0; }
-      else { grow = 1.2 + over * 0.5; by += 260 * over * over; $('shotball').style.opacity = clamp(1.4 - over * 1.6, 0, 1); }
+      if (result === 'saved' && off) P = add3(add3(E, v3(off * 2.4 * over, 2.5 * over - 4.9 * over * over, 1.5 * over)), v3(0, 0, 0));
+      else if (result === 'saved') { P = add3(pos, v3(0, -0.05, 0.05)); spin = 0; }
+      else if (result === 'goal') P = v3(E.x, E.y + (0.11 - E.y) * dropTo(over), Math.min(0.9, over * 7));
+      else P = add3(E, v3(Math.sign(E.x || 1) * 1.5 * over, -Math.min(E.y - 0.11, 4.9 * over * over), 9 * over));
     }
-    place('shotball', bx, by - 54, grow, ` rotate(${spin}deg)`);
-    const floor = groundAt(1 + (z - 1) * (1 - f)), low = Math.min(860, floor);
-    place('shade', bx, low - 15, grow * 0.9); $('shade').style.opacity = result ? 0 : 0.35 * (1 - f * 0.6);
     if (f >= 1 && !result) {
-      const gap = Math.hypot(pos.x - target.x, pos.y - target.y);
+      const gap = Math.hypot(pos.x - E.x, pos.y - E.y);
       result = wide ? 'wide' : gap < R ? 'saved' : 'goal';
-      if (result === 'saved' && gap > R * 0.8) { const dx = target.x - pos.x || side; off = { x: target.x, y: target.y, vx: Math.sign(dx) * 700, vy: -420 }; }
-      if (result === 'saved') { $('gloves').classList.add('pop'); fp.classList.add('cheer'); }
+      if (result === 'saved' && gap > R * 0.8) off = Math.sign(E.x - pos.x) || side;
+      if (result === 'saved') fp.classList.add('cheer');
       const kmh = `, ${Math.round(104 / pace(shoot - 3))} km/h`;
       $('msg').innerHTML = { saved: head(off ? 'Tipped away!' : 'What a save!', (fake ? 'You didn’t fall for the fake' : off ? 'Just got a hand to it' : 'Safe hands') + kmh, true), goal: head('Goal', (fake ? `${esc(shooter.name)} sold you the fake` : gap < R * 1.6 ? 'So close' : 'Right in the corner') + kmh, true), wide: head('Wide!', 'Let off', true) }[result];
-      if (result === 'goal' && !calm.matches) { const red = document.createElement('div'); red.className = 'abs'; red.style.cssText = 'inset:0;background:#E5391B;pointer-events:none'; fp.append(red); red.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 700, fill: 'forwards' }); $('cam').lastElementChild.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.025)' }, { transform: 'scale(.99)' }, { transform: 'scale(1)' }], { duration: 420 }); }
-      if (result === 'goal') setTimeout(() => { if (s === session) beaten(target); }, 380);
+      if (result === 'goal' && !calm.matches) flash = 1;
       if (result !== 'wide') cheer(result === 'saved' ? 0.4 : 0.55);
-      setTimeout(() => { if (s === session) out(off ? 'corner' : result); }, result === 'goal' ? 3100 : 1900);
+      setTimeout(() => { if (s === session) out(off ? 'corner' : result); }, result === 'goal' ? 2600 : 1900);
     }
+    // Draw: the stadium, then everyone from the back to the front, then the net and posts in front of you
+    const lean = calm.matches ? 0 : pos.x * -6;
+    ctx.setTransform(px, 0, 0, px, -box.x0 * px, -box.y0 * px);
+    ctx.save(); ctx.translate(720 + lean, 450); ctx.scale(1.03, 1.03); ctx.translate(-720, -450);
+    ctx.drawImage(scene.bg, box.x0, box.y0, box.w, box.h);
+    const hop = (n) => (calm.matches ? 0 : Math.max(0, Math.sin(t * (11 + n * 2) + n * 2)) * 3);
+    scene.crowd.forEach((c, n) => ctx.drawImage(c, 0, 0, c.width, c.height * (scene.crowdH / box.h), box.x0, box.y0 - hop(n), box.w, scene.crowdH));
+    const items = [{ p: manAt, draw: () => drawMan(ctx, cam, him, manAt, 1.85, (t >= run && t < run + 0.25 ? 8 : 0) + tell * late * 9) }];
+    for (const m of wallMen) items.push({ p: m.p, draw: () => drawMan(ctx, cam, m.spr, v3(m.p.x, t > run && t < run + 0.6 && !calm.matches ? Math.sin(((t - run) / 0.6) * Math.PI) * 0.45 : 0, m.p.z)) });
+    for (const o of rest) items.push({ p: o.p, draw: () => drawMan(ctx, cam, o.spr, v3(o.p.x, calm.matches ? 0 : Math.max(0, Math.sin(t * 5 + o.bob)) * 0.05, o.p.z)) });
+    items.push({ p: P, draw: () => {
+      const q = cam.project(P), fl = cam.project(v3(P.x, 0, P.z)); if (q.z < NEAR) return;
+      const r = q.s * 0.2; ctx.fillStyle = 'rgba(4,16,10,.3)'; ctx.beginPath(); ctx.ellipse(fl.x, fl.y, r * 1.1, r * 0.35, 0, 0, 7); ctx.fill();
+      if (bSpr.img.complete) { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(spin); ctx.drawImage(bSpr.img, -r, -r, 2 * r, 2 * r); ctx.restore(); }
+    } });
+    items.push({ p: pos, draw: () => {
+      const q = cam.project(pos), fl = cam.project(v3(pos.x, 0, pos.z)); if (q.z < NEAR || !gSpr.img.complete) return;
+      const w = q.s * 1.05, pop = result === 'saved' && !off ? 1 + Math.max(0, 0.15 - over * 0.4) : 1;
+      ctx.fillStyle = 'rgba(4,16,10,.25)'; ctx.beginPath(); ctx.ellipse(fl.x, fl.y, w * 0.5, w * 0.1, 0, 0, 7); ctx.fill();
+      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(pos.x * -0.12); ctx.scale(-pop, pop); ctx.drawImage(gSpr.img, -w / 2, -w / 2, w, w); ctx.restore();
+    } });
+    items.map((it) => ({ ...it, z: cam.toCam(it.p).z })).sort((a, b) => b.z - a.z).forEach((it) => it.draw());
+    drawNet3(ctx, cam, result === 'goal' ? E : null, over, 0.38); drawPosts3(ctx, cam);
+    ctx.restore();
+    if (flash > 0) { ctx.fillStyle = `rgba(229,57,27,${flash * 0.5})`; ctx.fillRect(box.x0, box.y0, box.w, box.h); flash = Math.max(0, flash - dt * 1.5); }
     requestAnimationFrame(tick);
   }
+  Promise.all([him, bSpr, gSpr, ...wallMen.map((m) => m.spr), ...rest.map((o) => o.spr)].map((x) => x.ready)).then(() => { if (s === session) requestAnimationFrame(tick); });
   fp.focus({ preventScroll: true });
-  requestAnimationFrame(tick);
   return new Promise((go) => { out = go; });
 }

@@ -102,12 +102,13 @@ function buildStadium(cam, box, { night, home, away }) {
   // Stands: one behind the goal and one down each side, rising away from the pitch
   const seat = night ? '#1A2440' : '#33507E', seat2 = night ? '#141C33' : '#2A4370', roof = night ? '#0A0F1F' : '#1E2F4E';
   const behind = { a: (s) => v3(0, 0.9 + s * 21, 7 + s * 30), len: [-70, 70], dirx: 1 };
-  const left = { a: (s) => v3(-37 - s * 30, 0.9 + s * 21, 0), len: [-115, 37], dirx: 0 }, right = { a: (s) => v3(37 + s * 30, 0.9 + s * 21, 0), len: [-115, 37], dirx: 0 };
+  const left = { a: (s) => v3(-37 - s * 30, 0.9 + s * 21, 0), len: [-112, 37], dirx: 0 }, right = { a: (s) => v3(37 + s * 30, 0.9 + s * 21, 0), len: [-112, 37], dirx: 0 };
+  const opposite = { a: (s) => v3(0, 0.9 + s * 21, -112 - s * 30), len: [-70, 70], dirx: 1 }; // behind the far goal, seen from your own goal
   const at = (st, s, l) => { const p = st.a(s); return st.dirx ? v3(l, p.y, p.z) : v3(p.x, p.y, l); };
-  for (const st of [behind, left, right]) {
+  for (const st of [behind, opposite, left, right]) {
     poly3(ctx, cam, [at(st, 0, st.len[0]), at(st, 0, st.len[1]), at(st, 1, st.len[1]), at(st, 1, st.len[0])], seat);
     for (let k = 1; k < 4; k++) { const a = k / 4 - 0.012, b = k / 4 + 0.012; poly3(ctx, cam, [at(st, a, st.len[0]), at(st, a, st.len[1]), at(st, b, st.len[1]), at(st, b, st.len[0])], seat2); }
-    const top = st.a(1), t2 = add3(top, v3(0, 5, st.dirx ? 3 : 0));
+    const top = st.a(1), t2 = add3(top, v3(0, 5, st.dirx ? Math.sign(top.z) * 3 : 0));
     poly3(ctx, cam, [at(st, 1, st.len[0]), at(st, 1, st.len[1]), st.dirx ? v3(st.len[1], t2.y, t2.z) : v3(t2.x, t2.y, st.len[1]), st.dirx ? v3(st.len[0], t2.y, t2.z) : v3(t2.x, t2.y, st.len[0])], roof);
   }
   // Floodlights on the roofs
@@ -124,7 +125,7 @@ function buildStadium(cam, box, { night, home, away }) {
   const shirts = [home.c1, home.c1, home.c1, home.c2, away.c1, away.c1, away.c1, away.c2, night ? '#2B3756' : '#3D5682', night ? '#1F2A45' : '#2C4266'];
   const skins = ['#F3CDAE', '#EBBB95', '#D9A077', '#A86B43', '#6E4329'];
   let n = 0, lowest = box.y0;
-  for (const st of [behind, left, right]) {
+  for (const st of [behind, opposite, left, right]) {
     for (let row = 24; row >= 0; row--) {
       const s = (row + 0.5) / 25;
       for (let l = st.len[0]; l <= st.len[1]; l += 0.95) {
@@ -183,12 +184,12 @@ function netPoint(p, hit, push) {
   const d2 = (p.x - hit.x) ** 2 + (p.y - hit.y) ** 2, k = push * Math.exp(-d2 / 1.1);
   return v3(p.x, p.y - k * 0.25, p.z + k * 1.3);
 }
-function drawNet3(ctx, cam, hit, t) {
+function drawNet3(ctx, cam, hit, t, alpha = 0.7) {
   const push = !hit ? 0 : calm.matches ? 0.25 : Math.min(1, t / 0.09) * (0.28 + 0.72 * Math.exp(-t * 2.6) * Math.cos(t * 9));
   // The net: a roof back to 1 m, a back sloping down to 2 m behind the line, and two sides
   const back = (x, v) => v3(x, BAR * (1 - v), 1 + v), roofP = (x, v) => v3(x, BAR, v);
   const sideP = (sx, zf, v) => { const zTop = zf, zBot = zf * 2; return v3(sx, BAR * (1 - v), zTop + (zBot - zTop) * v); };
-  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.2;
+  ctx.strokeStyle = `rgba(255,255,255,${alpha})`; ctx.lineWidth = 1.2;
   const path = (f, n) => { ctx.beginPath(); let on = false; for (let i = 0; i <= n; i++) { const c = cam.toCam(netPoint(f(i / n), hit, push)); if (c.z < NEAR) { on = false; continue; } const q = cam.proj(c); on ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); on = true; } ctx.stroke(); };
   for (let x = -POST; x <= POST + 0.01; x += 0.3) { path((v) => back(x, v), 8); path((v) => roofP(x, v), 3); }
   for (let v = 0; v <= 1.001; v += 0.125) path((u) => back(-POST + u * 2 * POST, v), 24);

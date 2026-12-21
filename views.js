@@ -32,14 +32,10 @@ function fit() {
 // The stadium for both shot views is built once per match and waits behind the board, so switching to a shot is instant
 let built = '', sharp = 1;
 function buildScenery() {
-  const key = JSON.stringify([stage.classList.contains('night'), G.teams.map((T) => [T.kit, T.badge]), innerWidth, innerHeight]);
+  // Both shot views are drawn in paper 3D on a canvas now, so all that is left here is the teams' colours for the crowd on the board
+  const key = JSON.stringify([stage.classList.contains('night'), G.teams.map((T) => [T.kit, T.badge])]);
   if (key === built) return;
-  built = key; paintTeams(G.teams); fit();
-  // Drawn at the size of the screen, so it stays crisp. The keeper's view turns every frame, so its crowd stays still to keep it smooth
-  sharp = Math.max(0.5, sceneScale());
-  const art = (field) => standsArt().replaceAll('<svg width="1440" height="900"', `<svg width="${1440 * sharp}" height="${900 * sharp}"`).replaceAll('left:-240px;top:26px;width:1920px;height:384px', `left:${-240 * sharp}px;top:${26 * sharp}px;width:${1920 * sharp}px;height:${384 * sharp}px`) + field;
-  scenery.innerHTML = `<div class="set" id="behind">${(ART.stands + ART.kfield).replace('<svg width="1440" height="900"', `<svg width="${1440 * sharp}" height="${900 * sharp}"`)}</div>`;
-  fillCrests(scenery); setScene('');
+  built = key; paintTeams(G.teams); scenery.innerHTML = ''; setScene('');
 }
 // Moves one of the two sets the same way as the things in front of it
 function moveSet(id, move, ox, oy, down = 0) { document.getElementById(id).style.transform = `translate(${ox}px,${oy}px) ${move} translate(${-ox}px,${down - oy}px) scale(${1 / sharp})`; }
@@ -167,11 +163,18 @@ function clubArt(b) {
   return `<defs><clipPath id="${id}"><path d="${shape}"/></clipPath></defs><path d="${shape}" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/><g clip-path="url(#${id})"><rect width="100" height="120" fill="${b.c1}"/><path d="${block}" fill="${b.c2}"/></g><path d="${shape}" fill="none" stroke="${b.c2}" stroke-width="6" stroke-linejoin="round"/><path d="${EMBLEMS[b.emblem]}" transform="translate(${x} ${y}) scale(${size})" fill="${swap ? b.c1 : b.c2}" fill-rule="evenodd"/>`;
 }
 // Real club badges, when a crests folder sits next to the game. Without it the flat crests are drawn instead
+const CREST_RATIO = {"aek-athens":0.77,"arsenal":0.85,"aston-villa":0.71,"atletico-madrid":0.8,"barcelona":0.9,"bayern-munich":0.99,"borussia-dortmund":1.06,"club-brugge":0.72,"como":0.95,"fenerbahce":1.0,"feyenoord":1.02,"galatasaray":0.73,"inter-milan":1.08,"lask":0.81,"lens":0.75,"lille":1.06,"liverpool":0.92,"manchester-city":1.0,"manchester-united":1.01,"napoli":1.0,"paris-saint-germain":1.0,"porto":0.74,"psv-eindhoven":1.08,"rb-leipzig":1.51,"real-betis":1.02,"real-madrid":0.7,"roma":0.8,"sabah":0.81,"shakhtar-donetsk":0.67,"slavia-prague":0.9,"slovan-bratislava":0.79,"sporting-cp":0.71,"vfb-stuttgart":0.89,"viking":1.65,"villarreal":0.76}; // width over height of each badge picture
 let realCrests = false;
 const crestProbe = new Image(); crestProbe.onload = () => { realCrests = true; }; crestProbe.src = 'crests/real-madrid.png';
 const crestSlug = (name) => name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 function crestInner(b) {
-  if (b.img && realCrests) return `<image href="${b.img}" x="-5" y="-4" width="110" height="128" preserveAspectRatio="xMidYMid meet"/>`;
+  if (b.img && realCrests) {
+    // Every badge covers about the same area, so tall shields and round badges look the same size
+    const r = CREST_RATIO[b.img.slice(7, -4)] || 0.85;
+    let w = Math.min(110, Math.sqrt(10750 * r)), h = w / r;
+    if (h > 124) { h = 124; w = h * r; }
+    return `<image href="${b.img}" x="${(50 - w / 2).toFixed(1)}" y="${(60 - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`;
+  }
   if (b.emblem) return clubArt(b);
   if (b.code) return tagArt(b);
   const id = 'c' + ++uid, shape = SHAPES[b.shape];

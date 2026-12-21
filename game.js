@@ -419,7 +419,10 @@ async function playShot(p, t, { pen = false, title } = {}) {
   // Where the goal is from his square: sideways squares over squares to go, + is to the right
   const ahead = Math.max(1, t ? p.x + 1 : COLS - p.x), angle = pen ? 0 : (t ? p.y - 5 : 5 - p.y) / ahead;
   const base = { shooter: p, keeper, d, shoot: stat(G, p, 'shoot'), keep: stat(G, keeper, 'keep'), title, angle };
-  if (T.bot) return { result: await saveShot({ ...base, kit: K.kit, rivalKit: T.kit, level: G.level, wall, still: pen || wall }) };
+  if (T.bot) {
+    const others = [0, 1].flatMap((side) => onPitch(G, side).filter((q) => q !== p && q.role !== 'GK' && !isOut(G, q)).map((q) => ({ num: q.num, kit: G.teams[side].kit, ...boardToPitch(q, t) })));
+    return { result: await saveShot({ ...base, kit: K.kit, rivalKit: T.kit, level: G.level, wall, still: pen || wall, spot: pen ? null : boardToPitch(p, t), others, crowd: [G.teams[0].kit, G.teams[1].kit] }) };
+  }
   let read = null;
   if (G.duo) {
     await handOver(K, `${esc(p.name)} is about to shoot. Choose where ${esc(keeper.name)} goes, and don’t let on.`);
