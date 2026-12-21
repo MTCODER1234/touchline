@@ -224,7 +224,7 @@ async function cupHub() {
   }
 }
 // Match settings: shorter games with no goal limit, and extra time when a tie has to be settled
-function cupMatch(cup) { const next = nextGame(cup); return { length: CUP_TURNS, open: true, decides: !!next.decides, before: next.before || [0, 0] }; }
+function cupMatch(cup) { const next = nextGame(cup); return { length: CUP_TURNS, open: true, decides: !!next.decides, before: next.before || [0, 0], agg: next.leg === 2 }; }
 async function cupResult() {
   const m = G.match, cup = G.cup, pens = G.pens && G.pens.kicks.map((k) => k.filter(Boolean).length), [x, y] = m.score, [p, q] = [x + m.before[0], y + m.before[1]], next = nextGame(cup), was = place(cup), knockout = !!cup.ko;
   const won = pens ? pens[0] > pens[1] : m.decides ? p > q : x > y;

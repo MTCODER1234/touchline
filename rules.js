@@ -338,23 +338,33 @@ function botAction(G) {
     }
   } else {
     for (const p of mine) if (canTackle(G, p)) options.push({ t: 'tackle', p, v: 0.4 + tackleOdds(G, p, o) - (inBox(o, 1 - t) ? foulOdds(G, p) * (1 - tackleOdds(G, p, o)) : 0) + jitter() });
-    const own = { x: t ? 16 : 0, y: 5 }, danger = o.role === 'GK' ? null : o;
-    const threats = onPitch(G, 1 - t).filter((q) => q !== o && q.role !== 'GK').map((q) => ({ x: q.x, y: q.y, w: clamp(0.2 - goalDist(q, 1 - t) * 0.02, 0, 0.16) }));
-    for (const p of mine) {
-      if (p.moved || p.role === 'GK') continue;
+    // A real shape: one player presses the ball, a few mark the runners nearest goal, the rest hold their places and shift with the ball
+    const own = { x: t ? 16 : 0, y: 5 }, dir = t ? -1 : 1, danger = o.role === 'GK' ? null : o, rel = (x) => (t ? 16 - x : x);
+    const field = mine.filter((p) => p.role !== 'GK'), free = [...field], jobs = new Map();
+    const goalSide = (q) => ({ x: clamp(q.x - dir, 1, 15), y: q.y + (Math.abs(q.y - 5) > 2 ? Math.sign(5 - q.y) : 0) });
+    const take = (cell) => { free.sort((a, b) => dist(a, cell) - dist(b, cell)); return free.shift(); };
+    if (danger) {
+      const presser = take(danger);
+      if (presser) jobs.set(presser.id, { cell: goalSide(danger), press: true });
+      const threats = onPitch(G, 1 - t).filter((q) => q !== o && q.role !== 'GK' && goalDist(q, 1 - t) <= 9).sort((a, b) => goalDist(a, 1 - t) - goalDist(b, 1 - t)).slice(0, 3);
+      for (const q of threats) { const p = take(q); if (p) jobs.set(p.id, { cell: goalSide(q) }); }
+    }
+    const slots = slotsFor(G.teams[t].formation), shift = danger ? Math.round((rel(danger.x) - 8) * 0.5) : 1;
+    for (const p of free) {
+      const home = slots[p.slot] || { x: 5, y: 5 }, low = { DEF: 2, MID: 4, ATT: 6 }[p.role] || 3;
+      let x = clamp(home.x + shift, low, 14);
+      if (danger && p.role === 'DEF') x = Math.max(1, Math.min(x, rel(danger.x) - 1));
+      const y = clamp(Math.round(home.y + ((danger ? danger.y : 5) - home.y) * 0.25), 0, 10);
+      jobs.set(p.id, { cell: { x: t ? 16 - x : x, y } });
+    }
+    // Team mates bunched together leave gaps elsewhere
+    const crowd = (c, p) => field.filter((q) => q !== p && dist(q, c) <= 1).length;
+    for (const p of field) {
+      if (p.moved) continue;
+      const job = jobs.get(p.id), T = job.cell;
       for (const c of reach(G, p)) {
-        let v = -0.015 * dist(p, c);
-        if (danger) {
-          const guard = (q) => {
-            const d = dist(q, danger), goalSide = Math.abs(q.x - own.x) <= Math.abs(danger.x - own.x), line = between(danger, own).some((s) => dist(s, q) === 0);
-            const marks = threats.reduce((n, f) => n + (dist(q, f) === 1 ? f.w : 0), 0);
-            return (d === 1 ? 0.34 : d === 2 ? 0.12 : 0) * (goalSide ? 1 : 0.55) + (line ? 0.16 : 0) + marks + (goalSide && Math.abs(q.x - own.x) <= 4 && Math.abs(q.y - 5) <= 3 ? 0.07 : 0);
-          };
-          v += (guard(c) - guard(p)) * (p.role === 'ATT' ? 0.7 : 1);
-        } else {
-          const home = slotsFor(G.teams[t].formation)[p.slot], hx = t ? 16 - home.x : home.x;
-          v += (Math.abs(p.x - hx) - Math.abs(c.x - hx) + Math.abs(p.y - home.y) - Math.abs(c.y - home.y)) * 0.05;
-        }
+        let v = (dist(p, T) - dist(c, T)) * 0.08 - 0.012 * dist(p, c) + (crowd(p, p) - crowd(c, p)) * 0.05;
+        if (job.press && danger) v += (dist(c, danger) === 1 ? 0.3 : 0) - (dist(p, danger) === 1 ? 0.3 : 0) + (between(danger, own).some((s) => dist(s, c) === 0) ? 0.1 : 0);
         if (v > 0.05) options.push({ t: 'move', p, ...c, v: v + jitter() });
       }
     }
