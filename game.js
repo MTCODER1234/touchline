@@ -415,7 +415,9 @@ async function playShot(p, t, { pen = false, title } = {}) {
   const T = G.teams[t], K = G.teams[1 - t], keeper = keeperOf(G, 1 - t), d = pen ? 2 : goalDist(p, t), wall = !pen && isFree(G, p);
   if (wall) title = 'Free kick';
   stage.onclick = null; document.onkeydown = null;
-  const base = { shooter: p, keeper, d, shoot: stat(G, p, 'shoot'), keep: stat(G, keeper, 'keep'), title };
+  // Where the goal is from his square: sideways squares over squares to go, + is to the right
+  const ahead = Math.max(1, t ? p.x + 1 : COLS - p.x), angle = pen ? 0 : (t ? p.y - 5 : 5 - p.y) / ahead;
+  const base = { shooter: p, keeper, d, shoot: stat(G, p, 'shoot'), keep: stat(G, keeper, 'keep'), title, angle };
   if (T.bot) return { result: await saveShot({ ...base, kit: K.kit, rivalKit: T.kit, level: G.level, wall, still: pen || wall }) };
   let read = null;
   if (G.duo) {
