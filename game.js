@@ -257,12 +257,19 @@ function dugout(t) {
   const kit = G.teams[t].kit, w = 330, seats = [0, 1, 2, 3, 4].map((i) => `<rect x="${25 + i * 58}" y="24" width="48" height="34" rx="9" fill="${kit.c1}" opacity=".7"/><rect x="${23 + i * 58}" y="52" width="52" height="10" rx="4" fill="#33435E"/>`).join('');
   return `<div class="dug t${t}" style="left:${t ? PX + 438 : PX + 48}px;top:680px;width:${w}px;height:92px"><svg width="${w}" height="92" viewBox="0 0 ${w} 92" style="position:absolute;inset:0;overflow:visible" aria-hidden="true"><path d="M6 78V26Q6 4 30 4H300Q324 4 324 26V78Z" fill="#DCEBF7"/>${seats}<path d="M6 78V26Q6 4 30 4H300Q324 4 324 26V78" fill="none" stroke="#fff" stroke-width="5"/><rect x="2" y="74" width="326" height="7" rx="3" fill="#9FB3CC"/><path d="M10 14Q14 0 32 0H298Q316 0 320 14" fill="none" stroke="${kit.c1}" stroke-width="6" stroke-linecap="round"/></svg>${bench(G, t).slice(0, 3).map((p, i) => `<button data-b="${p.id}" style="left:${20 + i * 116}px;top:14px" aria-label="${esc(p.name)} on the bench, ${POS[p.pos]}, rated ${p.r}">${seated(p.num, kit)}<span>${esc(p.name)} ${p.r}</span></button>`).join('')}</div>`;
 }
+// A dark screen that fades away, used when the board comes back after a shot
+function dip() {
+  const c = document.createElement('div');
+  c.className = 'curtain'; document.body.append(c);
+  requestAnimationFrame(() => requestAnimationFrame(() => { c.classList.add('go'); setTimeout(() => c.remove(), 500); }));
+}
 function matchScreen() {
-  const m = G.match, small = (t) => (G.teams[t].name.length > 12 ? 'style="font-size:24px"' : '');
-  stage.innerHTML = `${boardArt()}<div class="board">${crest(G.teams[0].badge, 56)}<span class="big" ${small(0)}>${esc(G.teams[0].name)}</span><b class="big" style="background:var(--h1);color:${pale(G.teams[0].kit.c1) ? '#10223F' : '#fff'}">${m.score[0]}</b><time class="big" id="clock"></time><b class="big" style="background:var(--a1);color:${pale(G.teams[1].kit.c1) ? '#10223F' : '#fff'}">${m.score[1]}</b><span class="big" ${small(1)}>${esc(G.teams[1].name)}</span>${crest(G.teams[1].badge, 56)}${m.agg || (G.cup && nextGame(G.cup)?.leg === 2) ? `<div class="agg">Aggregate <strong>${m.score[0] + m.before[0]} : ${m.score[1] + m.before[1]}</strong></div>` : ''}</div>
+  const back = !!stage.querySelector('#fp'), m = G.match, small = (t) => (G.teams[t].name.length > 12 ? 'style="font-size:24px"' : '');
+  stage.innerHTML = `${boardArt()}<div class="board">${crest(G.teams[0].badge, 56)}<span class="big" ${small(0)}>${esc(G.teams[0].name)}</span><b class="big" style="background:var(--h1);color:${pale(G.teams[0].kit.c1) ? '#10223F' : '#fff'}">${m.score[0]}</b><time class="big" id="clock"></time><b class="big" style="background:var(--a1);color:${pale(G.teams[1].kit.c1) ? '#10223F' : '#fff'}">${m.score[1]}</b><span class="big" ${small(1)}>${esc(G.teams[1].name)}</span>${crest(G.teams[1].badge, 56)}${[0, 1].map((t) => { const by = {}; m.scorers.filter((s) => s.t === t).forEach((s) => (by[s.name] ||= []).push(`${s.min}’`)); const list = Object.entries(by).map(([n, mins]) => `${esc(n)} ${mins.join(', ')}`).join(' · '); return list ? `<div class="goals g${t}" title="${list}">${list}</div>` : ''; }).join('')}${m.agg || (G.cup && nextGame(G.cup)?.leg === 2) ? `<div class="agg">Aggregate <strong>${m.score[0] + m.before[0]} : ${m.score[1] + m.before[1]}</strong></div>` : ''}</div>
     <div id="pitch" style="left:${PX}px;top:${PY}px;width:816px;height:528px">${ART.pitch}<div id="cells"></div>${all(G).filter((p) => p.on).map((p) => `<button class="piece" data-p="${p.id}" id="${p.id}">${fig(46, p.num, G.teams[teamOf(G, p)].kit, p.role === 'GK')}<span>${esc(p.name)}</span></button>`).join('')}<div id="ball">${ballSvg(18)}</div></div>${dugout(0)}${dugout(1)}${ART.lights}
     <button class="corner" style="right:auto;left:16px" data-a="menu">Menu</button><div class="aside" id="side"></div>`;
   fillCrests(); sync();
+  if (back && !calm.matches) dip();
 }
 const tone = (n) => (n >= 0.65 ? 'g' : n >= 0.35 ? 'y' : 'r');
 function sync() {
@@ -302,7 +309,7 @@ function panel(p, o) {
     const list = (p.role === 'GK' ? [['Keeping', 'keep'], ['Passing', 'pass'], ['Pace', 'pace']] : [['Pace', 'pace'], ['Passing', 'pass'], ['Shooting', 'shoot'], ['Defending', 'def']]).map(([l, k]) => { const v = stat(G, p, k); return `<span class="stat"><b style="font-size:28px;color:${v > p[k] ? '#1E9E4A' : v < p[k] ? 'var(--hot)' : 'inherit'}">${v}</b>${l}</span>`; }).join('');
     const has = p === o, act = (mode, label, hint, ok) => `<button class="act ${ui.mode === mode ? 'on' : ''}" data-a="${mode}" aria-pressed="${ui.mode === mode}" ${ok && n > 0 ? '' : 'disabled'}>${label}<small>${hint}</small></button>`, out = isOut(G, p);
     body = `<div><div class="row" style="justify-content:space-between"><h2 style="font-size:${p.name.length > 9 ? 32 : 42}px">${esc(p.name)}</h2><b class="big" style="font-size:42px;color:var(--hot)">${p.r}</b></div><span class="mut">${POS[p.role]}${p.role !== p.pos ? ', out of position' : ''}</span></div><div class="row" style="justify-content:space-between;gap:4px">${list}</div>
-      <div class="col" style="gap:8px">${out ? '<p>He is out for this turn.</p>' : ''}${act('move', 'Move', p.moved ? 'No runs left' : isHeld(G, p) ? 'Marked' : `${speed(G, p)} squares, ${RUNS - (p.runs || 0)} left`, !p.moved && !out && !isHeld(G, p))}${has ? act('pass', 'Pass', 'Along the ground', !out) + act('lob', 'Long ball', 'Over the top', !out) + act('shoot', isFree(G, p) ? 'Free kick' : 'Shoot', `${goalDist(p, me())} squares out`, !out && p.role !== 'GK') : act('tackle', 'Tackle', p.tackled ? 'Tried' : '', canTackle(G, p))}${act('sub', 'Sub', `${m.subs[me()]} left`, m.subs[me()] > 0 && bench(G, me()).length && p.role !== 'GK')}</div>`;
+      <div class="col" style="gap:8px">${out ? '<p>He is out for this turn.</p>' : ''}${act('move', 'Move', m.mustPass === me() ? 'Pass it first' : p.moved ? 'No runs left' : isHeld(G, p) ? 'Marked' : `${speed(G, p)} squares, ${RUNS - (p.runs || 0)} left`, m.mustPass !== me() && !p.moved && !out && !isHeld(G, p))}${has ? act('pass', 'Pass', 'Along the ground', !out) + act('lob', 'Long ball', 'Over the top', !out) + act('shoot', isFree(G, p) ? 'Free kick' : 'Shoot', `${goalDist(p, me())} squares out`, !out && p.role !== 'GK') : act('tackle', 'Tackle', p.tackled ? 'Tried' : '', canTackle(G, p))}${act('sub', 'Sub', `${m.subs[me()]} left`, m.subs[me()] > 0 && bench(G, me()).length && p.role !== 'GK')}</div>`;
     if (ui.mode === 'shoot') body += `<div class="col" style="gap:8px"><div class="row" style="justify-content:space-between"><span><strong>${isFree(G, p) ? 'Over the wall' : 'Shot on goal'}</strong><br><span class="mut">With a good shot</span></span><b class="big" style="font-size:46px;color:var(--hot)">${pct(shotOdds(G, p, me()))}</b></div><button class="gold" data-a="fire">Take the shot</button></div>`;
     if (ui.mode === 'pass') body += '<p class="mut">Choose a teammate.</p>';
     if (ui.mode === 'lob') body += `<p class="mut">Choose a teammate at least ${LOB_MIN} squares away. Opponents next to him make it harder.</p>`;
@@ -315,7 +322,8 @@ function panel(p, o) {
 function select(p) {
   const o = byId(G, G.match.owner);
   ui.sel = p.id;
-  ui.mode = p === o ? (p.moved ? null : 'move') : canTackle(G, p) ? 'tackle' : 'move';
+  const restart = G.match.mustPass === teamOf(G, p);
+  ui.mode = p === o ? (restart ? 'pass' : p.moved ? null : 'move') : canTackle(G, p) ? 'tackle' : restart ? null : 'move';
 }
 // The ball leaves the ground on a long ball
 function lift() { if (!calm.matches) document.getElementById('ball').animate([{ transform: 'none' }, { transform: 'translateY(-70px) scale(2.1)' }, { transform: 'none' }], { duration: 620, easing: 'ease-in-out' }); }

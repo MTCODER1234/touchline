@@ -73,7 +73,7 @@ function kickOff(G, side) {
   });
   const taker = onPitch(G, side).filter((p) => p.role === 'ATT').sort((a, b) => Math.abs(a.y - 5) - Math.abs(b.y - 5))[0];
   taker.x = 8; taker.y = 5;
-  G.match.owner = taker.id;
+  G.match.owner = taker.id; G.match.mustPass = side; // a kick off starts with a pass
 }
 // 20 turns each make 90 minutes, and the clock moves with every action
 function minute(G) {
@@ -153,7 +153,7 @@ function speed(G, p) {
 // After his first run, a player with a defender next to him can't run on with the ball
 const isHeld = (G, p) => G.match.owner === p.id && p.runs > 0 && onPitch(G, 1 - teamOf(G, p)).some((q) => q.role !== 'GK' && !isOut(G, q) && dist(q, p) === 1);
 function reach(G, p) {
-  if (p.moved || isOut(G, p) || isHeld(G, p)) return [];
+  if (p.moved || isOut(G, p) || isHeld(G, p) || G.match.mustPass === teamOf(G, p)) return [];
   const t = teamOf(G, p), seen = new Set([p.x + ',' + p.y]), out = [];
   // A player with the ball has to stop when he runs into a defender
   const stops = G.match.owner === p.id ? onPitch(G, 1 - t).filter((q) => !isOut(G, q) && q.role !== 'GK') : [];
@@ -179,7 +179,7 @@ function canTackle(G, p) {
 function doMove(G, p, x, y) { if (isFree(G, p)) G.match.free = null; p.x = x; p.y = y; p.runs = (p.runs || 0) + 1; p.moved = p.runs >= RUNS; G.match.actions--; }
 function doPass(G, p, to, lob) {
   const m = G.match, t = teamOf(G, p), odds = lob ? lobOdds(G, p, to) : passBase(G, p, dist(p, to)) * marking(G, to, t);
-  m.actions--; m.free = null; m.corner = false;
+  m.actions--; m.free = null; m.corner = false; m.mustPass = null;
   for (const foe of lob ? [] : inTheWay(G, p, to, t)) {
     if (Math.random() >= duel(stat(G, p, 'pass'), stat(G, foe, 'def') - 10)) { m.owner = foe.id; return { ok: false, text: `${foe.name} cuts out the pass to ${to.name}` }; }
   }
@@ -219,7 +219,7 @@ function freeSpot(G, c, ok = () => true) {
 function freeKick(G, p) {
   const m = G.match;
   onPitch(G, 1 - teamOf(G, p)).filter((q) => q.role !== 'GK' && dist(q, p) < 2).forEach((q) => Object.assign(q, freeSpot(G, q, (c) => dist(c, p) >= 2)));
-  m.owner = p.id; m.free = p.id;
+  m.owner = p.id; m.free = p.id; m.mustPass = teamOf(G, p);
 }
 // The best passer goes to the flag, the best shooters go in the box and the defenders pick them up
 function cornerKick(G, t) {
@@ -232,7 +232,7 @@ function cornerKick(G, t) {
   placed.forEach((p) => { p.x = -9; });
   for (const [p, c] of plan) { const there = at(G, c.x, c.y); if (there) { const taken = (q) => plan.some(([, k]) => k.x === q.x && k.y === q.y); Object.assign(there, freeSpot(G, there, (q) => !taken(q))); } Object.assign(p, c); }
   onPitch(G, t).forEach((p) => { p.runs = 0; p.moved = false; });
-  m.owner = taker.id; m.actions = m.total = 3; m.corner = true; m.corners = (m.corners || 0) + 1;
+  m.owner = taker.id; m.actions = m.total = 3; m.corner = true; m.mustPass = t; m.corners = (m.corners || 0) + 1;
 }
 const penaltyTaker = (G, t) => onPitch(G, t).filter((p) => p.role !== 'GK').sort((a, b) => stat(G, b, 'shoot') - stat(G, a, 'shoot'))[0];
 
@@ -247,7 +247,7 @@ const bench = (G, t) => G.teams[t].squad.filter((p) => !p.on && !p.gone);
 // result is goal, saved, corner, wide, post or block. Returns true when the match needs a kick off
 function finishShot(G, p, result, blocker) {
   const m = G.match, t = teamOf(G, p);
-  m.actions = 0; m.free = null; m.corner = false;
+  m.actions = 0; m.free = null; m.corner = false; m.mustPass = null;
   if (result === 'block' && Math.random() < 0.4) result = 'corner';
   if (result === 'corner' && m.side === t && (m.corners || 0) < 2) { cornerKick(G, t); return false; }
   if (result === 'goal') { m.score[t]++; m.scorers.push({ t, name: p.name, turn: m.turn, min: minute(G) }); kickOff(G, 1 - t); return true; }
@@ -261,6 +261,7 @@ const isLevel = (m) => m.score[0] + (m.before?.[0] || 0) === m.score[1] + (m.bef
 function endTurn(G) {
   const m = G.match;
   m.corners = 0; m.corner = false;
+  if (m.mustPass === m.side) m.mustPass = null;
   if (m.free && teamOf(G, byId(G, m.free)) === m.side) m.free = null;
   if (wonEarly(m)) return 'end';
   if (m.side === m.first) { m.side = 1 - m.side; beginTurn(G); return 'turn'; }
