@@ -428,7 +428,10 @@ async function playShot(p, t, { pen = false, title } = {}) {
   }
   const foe = pen || wall ? null : onPitch(G, 1 - t).filter((q) => q.role !== 'GK').sort((a, b) => dist(a, p) - dist(b, p))[0];
   const rival = foe && dist(foe, p) <= 4 ? Object.assign(Object.create(foe), { away: dist(foe, p) }) : null;
-  return { result: await takeShot({ ...base, rival, kit: T.kit, rivalKit: K.kit, read, wall, still: pen || wall }), blocker: foe };
+  // The paper 3D view puts everyone where they stand on the board
+  if (rival) rival.at = boardToPitch(foe, t);
+  const others = [0, 1].flatMap((side) => onPitch(G, side).filter((q) => q !== p && q !== foe && q.role !== 'GK' && !isOut(G, q)).map((q) => ({ num: q.num, kit: G.teams[side].kit, ...boardToPitch(q, t) })));
+  return { result: await takeShot({ ...base, rival, kit: T.kit, rivalKit: K.kit, read, wall, still: pen || wall, spot: pen ? null : boardToPitch(p, t), others, crowd: [G.teams[0].kit, G.teams[1].kit] }), blocker: foe };
 }
 // The goal goes to the screen: the lines come out, then the verdict. Returns true if it stands
 async function varReview(p, t) {

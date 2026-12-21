@@ -39,17 +39,12 @@ svg { display:block; }
 @keyframes bob { to { transform:translateY(-12px); } }
 @keyframes ads { to { transform:translateX(-2760px); } }
 /* The board: fans bounce and the ad boards scroll, each on its own layer */
-.fans { pointer-events:none; will-change:transform; animation:fans .42s ease-in-out infinite alternate; }
-.fans.f1 { animation-duration:.5s; animation-delay:-.21s; }
-@keyframes fans { from { transform:translateY(1px); } to { transform:translateY(-3px); } }
+/* Fans hop and ad boards slide on a timer instead of moving every frame, so slower computers stay smooth */
+.fans { pointer-events:none; will-change:transform; transition:transform .12s ease-out; }
 .ads { position:absolute; height:20px; overflow:hidden; transform-origin:0 0; pointer-events:none; }
-.ads > svg { position:absolute; left:0; top:0; will-change:transform; animation:roll 34s linear infinite; }
-.ads > svg.back { animation-direction:reverse; }
-@keyframes roll { to { transform:translateX(var(--loop)); } }
-.cheer .fans { animation-duration:.22s; }
+.ads > svg { position:absolute; left:0; top:0; will-change:transform; }
 /* In the shot views the crowd and the players far away hop a few times a second, which costs far less than moving every frame */
-#scenery .fans { animation:none; } .idle { will-change:transform; }
-@media (prefers-reduced-motion: reduce) { .fans, .ads > svg { animation:none; } }
+.idle { will-change:transform; }
 .phone.pitch #stage>.ads { display:none; }
 .corner { right:16px; top:16px; z-index:9; min-height:44px; padding:0 14px; border-radius:10px; background:var(--panel); color:var(--ink); font-size:15px; font-weight:600; }
 
@@ -278,10 +273,8 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .home ~ .menu .settings { display:flex; flex-direction:column; gap:8px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.14); border-radius:18px; padding:10px; }
 .home ~ .menu .seg { background:rgba(0,0,0,.28); } .home ~ .menu .seg button { color:#C9D6F0; min-height:46px; } .home ~ .menu .seg .on { background:#fff; color:#10223F; } .home ~ .menu .seg button:hover:not(.on) { background:rgba(255,255,255,.12); }
 .home ~ .menu .links>* { flex:1; } .home ~ .menu .links #install:empty { display:none; } .home ~ .menu .links #install>* { width:100%; }
-.home ~ .hero { animation:float 2.6s ease-in-out infinite alternate; will-change:transform; } .home ~ .hero.two { animation-delay:-1.3s; } @keyframes float { to { transform:translateY(-12px); } }
 .home ~ .vs { left:1042px; top:640px; transform:translate(-50%,-50%); width:84px; height:84px; border-radius:50%; background:#FFD23F; color:#10223F; display:flex; align-items:center; justify-content:center; font-size:40px; box-shadow:0 6px 0 #C08F00, 0 0 0 6px rgba(255,255,255,.25); z-index:2; }
 .phone .home ~ .vs, .phone .tagline, .phone .homefade { display:none; }
-@media (prefers-reduced-motion: reduce) { .home ~ .hero { animation:none; } }
 /* Fill the whole screen: backgrounds carry on past the edges of the 1440 by 900 game area */
 :root:not(.phone) #stage, :root:not(.phone) #scenery { overflow:visible; }
 :root:not(.phone) .fp.home { overflow:visible; }
@@ -290,3 +283,6 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 :root:not(.phone) .aside::before { content:''; position:absolute; left:0; right:-1500px; top:-1500px; bottom:-1500px; z-index:-1; background:var(--panel); pointer-events:none; }
 :root:not(.phone) .over { box-shadow:0 0 0 3000px rgba(4,16,14,.78); } :root:not(.phone) .var { box-shadow:0 0 0 3000px rgba(3,8,22,.86); }
 .phone .home ~ .menu .settings { background:rgba(8,14,36,.9); padding:8px; gap:6px; } .phone .home ~ .menu .seg button { min-height:40px; }
+
+/* Paper 3D shot screen: one canvas, drawn past the edges on wide screens */
+.fp.v3 { overflow:visible; } #view3d { pointer-events:none; }

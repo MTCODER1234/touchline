@@ -33,10 +33,10 @@ function buildScenery() {
   const key = JSON.stringify([stage.classList.contains('night'), G.teams.map((T) => [T.kit, T.badge]), innerWidth, innerHeight]);
   if (key === built) return;
   built = key; paintTeams(G.teams); fit();
-  // Drawn at the size of the screen, so it stays crisp
+  // Drawn at the size of the screen, so it stays crisp. The keeper's view turns every frame, so its crowd stays still to keep it smooth
   sharp = Math.max(0.5, sceneScale());
   const art = (field) => standsArt().replaceAll('<svg width="1440" height="900"', `<svg width="${1440 * sharp}" height="${900 * sharp}"`).replaceAll('left:-240px;top:26px;width:1920px;height:384px', `left:${-240 * sharp}px;top:${26 * sharp}px;width:${1920 * sharp}px;height:${384 * sharp}px`) + field;
-  scenery.innerHTML = `<div class="set" id="front">${art(ART.field)}</div><div class="set" id="behind">${art(ART.kfield)}</div>`;
+  scenery.innerHTML = `<div class="set" id="behind">${(ART.stands + ART.kfield).replace('<svg width="1440" height="900"', `<svg width="${1440 * sharp}" height="${900 * sharp}"`)}</div>`;
   fillCrests(scenery); setScene('');
 }
 // Moves one of the two sets the same way as the things in front of it
@@ -71,12 +71,25 @@ function splitCrowd(defs) {
 // Only the few moving pieces are touched, so the rest of the page never has to be worked out again
 let hops = 0;
 setInterval(() => {
-  if (document.hidden || !scenery.dataset.on || calm.matches) return;
+  if (document.hidden || calm.matches) return;
+  const fans = scenery.dataset.on ? scenery.querySelectorAll('.set.on .fans') : stage.querySelectorAll('.fans');
+  if (!fans.length && !scenery.dataset.on) return;
   hops++;
   const up = [hops % 2 === 0, hops % 3 !== 0];
-  scenery.querySelectorAll('.set.on .fans').forEach((el, i) => { el.style.transform = up[i % 2] ? 'translateY(-3px)' : ''; });
-  stage.querySelectorAll('.idle').forEach((el, i) => { el.style.transform = up[i % 2] ? `translate(${i % 2 ? -2 : 2}px,-3px)` : ''; });
+  fans.forEach((el, i) => { el.style.transform = up[i % 2] ? 'translateY(-3px)' : ''; });
+  if (scenery.dataset.on) stage.querySelectorAll('.idle').forEach((el, i) => { el.style.transform = up[i % 2] ? `translate(${i % 2 ? -2 : 2}px,-3px)` : ''; });
 }, 240);
+// The ad boards slide along one board every few seconds, like the LED boards at a real ground
+setInterval(() => {
+  if (document.hidden || calm.matches) return;
+  stage.querySelectorAll('.ads > svg').forEach((s) => {
+    const loop = +s.dataset.loop, back = s.classList.contains('back'), x = (k) => (back ? -loop + k * 141.4 : -k * 141.4);
+    let k = (+s.dataset.k || 0) + 1;
+    s.style.transition = 'transform .9s ease-in-out'; s.style.transform = `translateX(${x(k)}px)`;
+    if (k * 141.4 >= loop - 1) { k = 0; setTimeout(() => { s.style.transition = 'none'; s.style.transform = `translateX(${x(0)}px)`; }, 950); }
+    s.dataset.k = k;
+  });
+}, 3500);
 let standsCache = '';
 function standsArt() {
   if (standsCache) return standsCache;
@@ -114,7 +127,7 @@ function boardArt() {
   ads.sort((a, b) => a[0] - b[0]);
   ads.splice(3, 0, [0, DOTWISE_AD]);
   const loop = ads.length * 141.4, row = [...ads, ...ads].map(([, a], k) => a.replace('<svg y="0"', `<svg x="${(k * 141.4).toFixed(1)}" y="0"`)).join('');
-  const strip = (css, dir) => `<div class="ads" style="${css}"><svg width="${loop * 2}" height="20" class="${dir}" style="--loop:${-loop}px" aria-hidden="true">${row}</svg></div>`;
+  const strip = (css, dir) => `<div class="ads" style="${css}"><svg width="${loop * 2}" height="20" class="${dir}" data-loop="${loop}" style="transform:translateX(${dir === 'back' ? -loop : 0}px)" aria-hidden="true">${row}</svg></div>`;
   const wide = open.replace('style="', 'style="overflow:visible;'); // the stands carry on past the edges on wide screens
   boardCache = `${wide}<defs>${defs}</defs><rect x="-1500" y="-1500" width="4160" height="3900" fill="#C3D0DE"/>${below}</svg>${layer(0)}${layer(1)}${wide}${above.replace('d="M0 0H1160V900H0Z', 'd="M-1500 -1500H2660V2400H-1500Z')}</svg>
     ${strip('left:156px;top:106px;width:848.4px', 'go')}${strip('left:156px;top:774px;width:848.4px', 'back')}

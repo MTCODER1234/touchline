@@ -53,48 +53,74 @@ function drawNet(canvas, { x: cx, y: cy }, t) {
 // When you concede, the camera cuts to the front of the goal so you see the ball hit the net behind you
 // It is built before the shot and kept invisible, so there is no hitch when the ball goes in
 function concede(fp, kit) {
-  const s = session, cut = document.createElement('div'), $ = (id) => cut.querySelector('#' + id);
-  cut.className = 'abs'; cut.style.cssText = 'inset:0;overflow:hidden;opacity:.002;pointer-events:none';
-  cut.innerHTML = `<div class="abs" id="far" style="inset:0;transform-origin:720px 480px;transform:scale(1.15)">${NET('net')}<div class="abs" id="inball" style="left:666px;top:426px">${ballSvg(108)}</div><div class="abs" id="beaten" style="left:649px;top:344px">${gloves(kit)}</div></div>`;
+  // Built before the shot, so the cut is instant: a camera out on the pitch looking back at your goal
+  const s = session, cut = document.createElement('canvas'), cam = camera3(v3(0.8, 1.9, -10.5), v3(0, 1.0, 0.6), 1150, 720, 430), box = visibleBox();
+  const px = Math.min(box.k * (devicePixelRatio || 1), 2600 / box.w), ctx = cut.getContext('2d');
+  cut.className = 'abs'; Object.assign(cut.style, { left: box.x0 + 'px', top: box.y0 + 'px', width: box.w + 'px', height: box.h + 'px', opacity: 0.002, pointerEvents: 'none' });
+  cut.width = Math.ceil(box.w * px); cut.height = Math.ceil(box.h * px);
+  const kits = G ? [G.teams[0].kit, G.teams[1].kit] : [kit, kit], scene = buildStadium(cam, box, { night: stage.classList.contains('night'), home: kits[0], away: kits[1] });
+  const bSpr = ballSprite(), gSpr = glovesSprite(kit);
   fp.insertBefore(cut, fp.querySelector('.tag'));
   return (target) => {
-    const spot = { x: 720 - (target.x - 720) * 0.58, y: 285 + (target.y - 220) * 0.32 }, start = performance.now(), end = beatenAt(spot, 720, 415);
-    $('beaten').style.transform = `translate(${end.x - 720}px,${end.y - 415}px) rotate(${clamp((spot.x - 720) * 0.12, -35, 35)}deg)`;
-    cut.style.opacity = 1; for (const id of ['cam', 'arms', 'hands']) document.getElementById(id).style.opacity = 0; setScene('front');
+    // The keeper's view looks out of the goal, so left and right swap
+    const spot = { x: 720 - (target.x - 720) * 0.58, y: 285 + (target.y - 220) * 0.32 }, end = beatenAt(spot, 720, 415), start = performance.now();
+    const hit = v3(clamp((spot.x - 720) / PPM, -3.4, 3.4), clamp((480 - spot.y) / PPM, 0.2, 2.3), 0), glove = v3((end.x - 720) / PPM, (480 - end.y) / PPM, -0.3), tilt = clamp((spot.x - 720) * 0.12, -35, 35);
+    cut.style.opacity = 1; for (const id of ['cam', 'arms', 'hands']) document.getElementById(id).style.opacity = 0;
     (function tick(now) {
       if (s !== session || !cut.isConnected) return;
-      const t = Math.max(0, (now - start) / 1000 - 0.18), fly = Math.min(1, Math.max(0, now - start) / 180), y = spot.y + (452 - spot.y) * dropTo(t);
-      $('inball').style.transform = `translate(${spot.x - 720}px,${y - 480}px) scale(${0.95 - 0.45 * fly}) rotate(${Math.min(t, 0.8) * 300}deg)`;
-      drawNet($('net'), spot, t);
-      const zoom = `scale(${1.15 + (calm.matches ? 0 : 0.25 * Math.min(1, t / 1.5))})`;
-      $('far').style.transform = zoom; moveSet('front', zoom, 720, 480);
+      const t = Math.max(0, (now - start) / 1000 - 0.18), fly = Math.min(1, Math.max(0, now - start) / 180), zoom = 1.05 + (calm.matches ? 0 : 0.2 * Math.min(1, t / 1.5));
+      const P = fly < 1 ? lerp3(v3(hit.x * 0.6, hit.y * 0.7 + 0.3, -2.5), hit, fly) : v3(hit.x, hit.y + (0.11 - hit.y) * dropTo(t), Math.min(1.5, t * 7));
+      ctx.setTransform(px, 0, 0, px, -box.x0 * px, -box.y0 * px);
+      const mid = cam.project(v3(0, 1.1, 0));
+      ctx.save(); ctx.translate(mid.x, mid.y); ctx.scale(zoom, zoom); ctx.translate(-mid.x, -mid.y);
+      ctx.drawImage(scene.bg, box.x0, box.y0, box.w, box.h);
+      const hop = (k) => (calm.matches ? 0 : Math.max(0, Math.sin(t * (11 + k * 2) + k * 2)) * 3);
+      scene.crowd.forEach((c, k) => ctx.drawImage(c, 0, 0, c.width, c.height * (scene.crowdH / box.h), box.x0, box.y0 - hop(k), box.w, scene.crowdH));
+      drawNet3(ctx, cam, fly < 1 ? null : hit, t);
+      const ball = () => { const q = cam.project(P); if (q.z < NEAR || !bSpr.img.complete) return; const r = q.s * 0.17; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(t * 5); ctx.drawImage(bSpr.img, -r, -r, 2 * r, 2 * r); ctx.restore(); };
+      const gloves3 = () => { const q = cam.project(glove); if (q.z < NEAR || !gSpr.img.complete) return; const w = q.s * 0.95; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate((tilt * Math.PI) / 180); ctx.drawImage(gSpr.img, -w / 2, -w / 2, w, w); ctx.restore(); };
+      ball(); drawPosts3(ctx, cam); gloves3();
+      ctx.restore();
       requestAnimationFrame(tick);
     })(start);
   };
 }
-function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read = null, still = false, wall = false, title = 'One on one', angle = 0 }) {
-  // The camera sits behind the shooter and looks at the goal, so from a wide square the goal is seen side on. angle: sideways squares over squares to go
-  const S = VIEW[Math.min(d, 7)], room = Math.max(0, 720 - 345 * S - 40), base = clamp(angle * 220, -room, room), turn = clamp(Math.atan(angle) * 0.35, -0.3, 0.3), s = session, boot = ART.boot.replaceAll('#E14A1F', kit.c1);
-  // The wall stands between the ball and one side of the goal, so you have to bend it or go over
-  const wallX = wall ? 720 + base * 0.3 + (Math.random() < 0.5 ? -1 : 1) * 70 : 0, W = wall ? { l: wallX - 170, r: wallX + 170, t: 508, b: 622 } : null;
+function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read = null, still = false, wall = false, title = 'One on one', spot = null, others = [], crowd = null }) {
+  // Paper 3D: the camera stands behind the shooter on the line from the ball to the goal, wherever he is on the pitch
+  const s = session, pen = still && !wall, S = VIEW[Math.min(d, 7)];
+  const at = pen ? { x: 0, z: -11 } : spot || { x: 0, z: -(2.6 + d * 5.8) };
+  const B0 = v3(at.x, 0.11, at.z), dir = norm3(v3(-at.x, 0, -at.z)), right = norm3(cross3(v3(0, 1, 0), dir)), far = Math.hypot(at.x, at.z);
+  const cam = camera3(v3(B0.x - dir.x * 6.4, 2.8, B0.z - dir.z * 6.4), v3(0, 1.1, 0));
+  const home = sub3(sub3(B0, mul3(dir, 0.8)), mul3(right, 0.75)); home.y = 0; // where the shooter stands, just behind the ball and to its left
+  // The wall: four men 9 metres out, or nearer on a short free kick, covering one side of the goal
+  const wallAt = wall ? Math.min(9.15, far * 0.45) : 0, wallLat = wall ? (Math.random() < 0.5 ? -1 : 1) * 0.8 : 0;
+  const wallC = add3(add3(B0, mul3(dir, wallAt)), mul3(right, wallLat)); wallC.y = 0;
   const how = still ? (wall ? 'Flick the ball around the wall or over it' : 'Hold the ball and sway to shift the keeper, then flick') : 'Hold the ball, shuffle it one way, then flick it at goal';
-  buildScenery(); setScene('front');
-  scenery.querySelector('#front ellipse[cy="630"]').style.visibility = still && !wall ? 'hidden' : ''; // at a penalty the ball sits on the spot
-  stage.innerHTML = `<div class="fp" id="fp"><div class="world" id="world">${NET('net', 'visibility:hidden')}</div>
-    <div class="world" id="hold"><div class="abs" id="keeper" style="left:649px;top:344px">${gloves(rivalKit)}</div></div>
-    ${wall ? `<div class="abs" style="left:${W.l - 6}px;top:444px;display:flex;align-items:flex-end;height:182px">${[4, 6, 3, 5].map((n) => `<span style="width:88px;display:flex;justify-content:center">${floatFig(142, n, rivalKit)}</span>`).join('')}</div>` : ''}
-    <div id="rival" style="left:100px;top:420px;transform-origin:50% 90%" class="abs run">${rival ? floatFig(250, rival.num, rivalKit) : ''}</div>
+  setScene('');
+  stage.innerHTML = `<div class="fp v3" id="fp"><canvas class="abs" id="view3d" aria-hidden="true"></canvas>
     <svg class="abs" width="1440" height="900" style="left:0;top:0;pointer-events:none" aria-hidden="true"><path id="trace" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/></svg>
-    <div class="abs" id="feet" style="left:0;top:0;width:1440px;height:900px;transform-origin:720px 840px;pointer-events:none"><div class="abs" id="me" style="left:440px;top:585px;transform-origin:50% 97%">${floatFig(330, shooter.num, kit)}</div></div>
-    ${still && !wall ? '<div class="abs" id="spot" style="left:662px;top:814px;width:116px;height:34px;border-radius:50%;background:#fff;pointer-events:none"></div>' : ''}
-    <div class="abs" id="shade" style="left:684px;top:772px;width:72px;height:20px;border-radius:50%;background:#04101F;opacity:.35;pointer-events:none"></div>
-    <button class="abs" id="kickball" aria-label="Ball. Hold it and drag to shoot. With a keyboard, press A or D to sway, aim with the arrow keys and press Enter" style="left:666px;top:742px;width:108px;height:108px;border-radius:50%;touch-action:none;cursor:grab">${ballSvg(108).replace('<svg ', '<svg style="transform:scale(.64)" ')}</button>
+    <button class="abs" id="kickball" aria-label="Ball. Hold it and drag to shoot. With a keyboard, press A or D to sway, aim with the arrow keys and press Enter" style="left:666px;top:742px;width:108px;height:108px;border-radius:50%;touch-action:none;cursor:grab;opacity:0"></button>
     ${tag('left', esc(shooter.name), 'Shooting', shoot, 'var(--hot)')}${tag('right', esc(keeper.name), 'Keeping', keep, 'var(--cool)')}
     <div id="msg">${head(title, how)}</div></div>`;
-  fillCrests();
-  const $ = (id) => document.getElementById(id), fp = $('fp'), ball = $('kickball');
-  let phase = 'ready', gaze = 0, lean = 0, pan = base, rush = 0, seen = false, bx = 720, by = 796, path = [], began = 0, aim = { x: 720 + base, y: 360 }, fly = null, steps = 0, last = performance.now(), out = null;
-  const rushTime = rival ? 5.5 + rival.away * 1.1 : 0;
+  const $ = (id) => document.getElementById(id), fp = $('fp'), ball = $('kickball'), view = $('view3d');
+  const box = visibleBox(), px = Math.min(box.k * (devicePixelRatio || 1), 2600 / box.w), ctx = view.getContext('2d');
+  Object.assign(view.style, { left: box.x0 + 'px', top: box.y0 + 'px', width: box.w + 'px', height: box.h + 'px' });
+  view.width = Math.ceil(box.w * px); view.height = Math.ceil(box.h * px);
+  const night = stage.classList.contains('night'), scene = buildStadium(cam, box, { night, home: crowd?.[0] || kit, away: crowd?.[1] || rivalKit });
+  const me = manSprite(shooter.num, kit), foe = rival ? manSprite(rival.num, rivalKit) : null, bSpr = ballSprite(), gSpr = glovesSprite(rivalKit);
+  const wallMen = wall ? [4, 6, 3, 5].map((n, i) => ({ spr: manSprite(n, rivalKit), p: add3(wallC, mul3(right, (i - 1.5) * 0.62)) })) : [];
+  // Everyone else stands where they are on the board, but not in the way of a clear run on goal
+  const rest = others.map((o) => ({ spr: manSprite(o.num, o.kit), p: v3(o.x, 0, o.z), bob: Math.random() * 6 })).filter(({ p }) => {
+    if (pen && Math.abs(p.x) < 20.5 && p.z > -17.5) p.z = -18 - Math.random() * 4;
+    const along = dot3(sub3(p, B0), dir), across = Math.abs(dot3(sub3(p, B0), right));
+    return cam.toCam(p).z > 9.5 && !(along > -1 && along < far && across < 2.6);
+  });
+  const rivalFrom = rival?.at ? v3(rival.at.x, 0, rival.at.z) : add3(B0, add3(mul3(dir, 5), mul3(right, -6)));
+  let phase = 'ready', gaze = 0, lean = 0, pan = 0, rush = 0, shuffle = 0, path = [], began = 0, fly = null, steps = 0, last = performance.now(), out = null, clock = 0, kickAt = 0;
+  const ballAt = () => add3(B0, mul3(right, shuffle));
+  const ballScreen = () => { const q = cam.project(ballAt()); return { x: q.x + pan, y: q.y }; };
+  const goalMid = cam.project(v3(0, 1.1, 0)), goalFoot = cam.project(v3(0, 0, 0));
+  let aim = { x: goalMid.x, y: goalMid.y };
   const point = (e) => { const b = fp.getBoundingClientRect(); return { x: ((e.clientX - b.left) / b.width) * 1440, y: ((e.clientY - b.top) / b.height) * 900 }; };
   const say = (t, text, done) => { $('msg').innerHTML = head(t, text, done); };
   function draw() {
@@ -107,57 +133,79 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
     $('trace').setAttribute('stroke-width', 8 + power * 10);
   }
   fp.onpointerdown = (e) => {
-    const p = point(e);
-    if (phase !== 'ready' || Math.hypot(p.x - bx, p.y - by) > 95) return;
+    const p = point(e), b = ballScreen();
+    if (phase !== 'ready' || Math.hypot(p.x - b.x, p.y - b.y) > 110) return;
     e.preventDefault(); try { fp.setPointerCapture(e.pointerId); } catch {}
-    phase = 'hold'; seen = true; ball.style.cursor = 'grabbing';
+    phase = 'hold'; fp.style.cursor = 'grabbing'; grabX = p.x - shuffle * 120;
   };
+  let grabX = 0;
   fp.onpointermove = (e) => {
-    const p = point(e);
+    const p = point(e), b = ballScreen();
     if (phase === 'hold') {
-      gaze = clamp((p.x - 720) / 210, -1, 1);
-      if (!still) { bx = clamp(p.x, 510, 930); by = clamp(p.y, 745, 825); }
-      if (p.y < 705) { phase = 'draw'; began = performance.now(); path = [{ x: bx, y: by }, p]; draw(); }
+      gaze = clamp((p.x - b.x) / 210, -1, 1);
+      if (!still) shuffle = clamp((p.x - grabX) / 120, -1.6, 1.6);
+      if (p.y < b.y - 80) { phase = 'draw'; began = performance.now(); path = [{ x: b.x, y: b.y }, p]; draw(); }
     } else if (phase === 'draw') {
       const q = path[path.length - 1];
       if (Math.hypot(p.x - q.x, p.y - q.y) > 5) path.push(p);
       draw();
     }
   };
-  const stop = () => { if (phase === 'draw' || phase === 'hold') { phase = 'ready'; path = []; draw(); ball.style.cursor = 'grab'; } };
+  const stop = () => { if (phase === 'draw' || phase === 'hold') { phase = 'ready'; path = []; draw(); fp.style.cursor = ''; } };
   fp.onpointercancel = stop;
   fp.onpointerup = () => {
     if (phase === 'hold') return stop();
     if (phase !== 'draw') return;
-    if (path[path.length - 1].y > 480 + 50 * S) { stop(); say(title, 'Flick it all the way to the goal'); } else shootNow((performance.now() - began) / 1000);
+    if (path[path.length - 1].y > goalFoot.y + 40) { stop(); say(title, 'Flick it all the way to the goal'); } else shootNow((performance.now() - began) / 1000);
   };
   ball.onkeydown = (e) => {
     if (phase !== 'ready') return;
     const step = { ArrowLeft: [-30, 0], ArrowRight: [30, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key], sway = { a: -1, d: 1 }[e.key.toLowerCase()];
-    if (sway) { gaze = sway; seen = true; }
-    if (step) { e.preventDefault(); began = performance.now(); aim = { x: clamp(aim.x + step[0], 300 + base, 1140 + base), y: clamp(aim.y + step[1], 150, 470) }; path = bendAround(); draw(); }
+    if (sway) gaze = sway;
+    if (step) { e.preventDefault(); began = performance.now(); aim = { x: clamp(aim.x + step[0], goalMid.x - 420, goalMid.x + 420), y: clamp(aim.y + step[1], goalMid.y - 160, goalFoot.y) }; path = bendAround(); draw(); }
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); path = bendAround(); shootNow(0.3); }
   };
   // Keyboard shots curve past the wall by themselves
   function bendAround() {
-    const push = wall ? (aim.x < wallX ? -1 : 1) * 330 : 0;
-    return [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => ({ x: bx + (aim.x - bx) * t + push * 4 * t * (1 - t) * 0.6, y: by + (aim.y - by) * t }));
+    const b = ballScreen(), wx = wall ? cam.project(wallC).x : 0, push = wall ? (aim.x < wx ? -1 : 1) * 330 : 0;
+    return [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => ({ x: b.x + (aim.x - b.x) * t + push * 4 * t * (1 - t) * 0.6, y: b.y + (aim.y - b.y) * t }));
   }
+  // The flick decides where on the goal it goes, how hard, and how much it bends
   function shootNow(drawTime) {
     if (path.length < 2) return stop();
-    const line = smoothPath(path);
-    fly = { t: 0, ...resolveShot({ path: line, drawTime, lean, pan, d, shoot, keep, read, cosT: Math.cos(turn) }) };
-    if (W) { const i = fly.route.findIndex((p) => p.x > W.l + 12 && p.x < W.r - 12 && p.y > W.t + 14 && p.y < W.b - 30); if (i > 0) { fly.result = 'wall'; fly.route = fly.route.slice(0, i + 1); fly.time *= 0.5; } }
+    const line = smoothPath(path), start = line[0], end = line[line.length - 1], g = cam.onGoal(end.x - pan, end.y);
+    const flick = clamp(0.3 + drawTime * 0.65, 0.4, 0.95) * (0.86 + d * 0.05), time = flick * pace(shoot);
+    const error = ((100 - shoot) * 1.1 + Math.max(0, 0.95 - flick) * 22) / S, wobble = () => (Math.random() + Math.random() - 1) * error;
+    const gx = g.ok ? g.x : Math.sign(end.x - start.x) * 9, gy = g.ok ? g.y : 4;
+    const spotPx = { x: 720 + gx * PPM + wobble(), y: Math.min(470, 480 - gy * PPM + wobble() * 0.8) };
+    const len = Math.hypot(end.x - start.x, end.y - start.y) || 1;
+    let bend = 0, sign = 0;
+    for (const p of line) { const c = ((end.x - start.x) * (start.y - p.y) - (start.x - p.x) * (end.y - start.y)) / len; if (Math.abs(c) > bend) { bend = Math.abs(c); sign = Math.sign(c); } }
+    const from = 720 + lean, gap = Math.hypot(spotPx.x - from, (spotPx.y - 385) * 0.7) + Math.min(60, bend * 0.5);
+    let reachPx = (80 + keep * 1.9 * time) * (0.6 + Math.random()) * KEEPER_EDGE[Math.min(d, 7)];
+    if (read !== null) reachPx *= (spotPx.x < 605 ? -1 : spotPx.x > 835 ? 1 : 0) === read ? 1.4 : 0.75;
+    const inside = spotPx.x >= 375 && spotPx.x <= 1065 && spotPx.y >= 250, post = spotPx.x > 363 && spotPx.x < 1077 && spotPx.y > 238;
+    let result = !inside ? (post ? 'post' : 'wide') : gap < reachPx ? (gap > reachPx * 0.83 ? 'corner' : 'saved') : 'goal';
+    const E = v3((spotPx.x - 720) / PPM, (480 - spotPx.y) / PPM, 0), B = ballAt();
+    fly = { t: 0, time, result, spot: spotPx, from, bend, B, E, curve: -sign * clamp(bend / 260, 0, 1) * (1 + far / 16), arc: 0.25 + 0.5 * clamp(E.y / BAR, 0, 1.2) + far / 45, cut: 1 };
+    // Into the wall: follow the flight and stop where it meets the men
+    if (wall) for (let k = 0.02; k <= 1; k += 0.02) {
+      const P = flight(k), along = dot3(sub3(P, B), dir), across = dot3(sub3(P, wallC), right);
+      if (along >= wallAt - 0.3 && along <= wallAt + 0.3 && Math.abs(across) < 1.3 && P.y < 1.95) { fly.result = result = 'wall'; fly.cut = k; fly.time *= Math.max(0.3, k); break; }
+    }
     fly.kmh = Math.round(clamp(132 - drawTime * 75, 60, 122) / pace(shoot));
-    const side = Math.sign(fly.spot.x - fly.from) || 1, end = fly.result === 'saved' ? fly.spot : fly.result === 'corner' ? { x: fly.spot.x - side * 45, y: fly.spot.y + 10 } : beatenAt(fly.spot, fly.from, 415);
-    fly.diveX = end.x - 720; fly.diveY = end.y - 415; fly.tilt = side * Math.min(40, Math.abs(fly.spot.x - fly.from) * 0.2);
+    const side = Math.sign(spotPx.x - from) || 1, endPx = result === 'saved' ? spotPx : result === 'corner' ? { x: spotPx.x - side * 45, y: spotPx.y + 10 } : beatenAt(spotPx, from, 415);
+    fly.dive = v3((endPx.x - 720) / PPM, (480 - endPx.y) / PPM, -0.3); fly.tilt = side * Math.min(40, Math.abs(spotPx.x - from) * 0.2); fly.side = side;
     path = []; draw();
     // Set pieces start with a run up
     if (still && !calm.matches) { phase = 'run'; steps = 0; } else kick();
   }
-  function kick() {
-    phase = 'fly'; const me = $('me'); me.classList.remove('run'); me.classList.add('kick'); me.style.transition = 'transform .22s ease-out'; me.style.transform = 'translate(0,-18px) rotate(4deg)';
+  // Where the ball is part way through its flight: it bends sideways and rises, then comes down on the spot it was hit at
+  function flight(k) {
+    const P = lerp3(fly.B, fly.E, k), w = Math.sin(Math.PI * k);
+    return add3(P, v3(right.x * fly.curve * w, fly.arc * w, right.z * fly.curve * w));
   }
+  function kick() { phase = 'fly'; kickAt = clock; }
   function finish(result) {
     phase = 'done';
     const wrong = fly && lean * (fly.spot.x - 720) < 0 && Math.abs(lean) > 35, kmh = fly ? `, ${fly.kmh} km/h` : '';
@@ -169,52 +217,72 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
   }
   function tick(now) {
     if (s !== session || !fp.isConnected) return;
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    let zoom = 1;
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
+    let zoom = 1, P = ballAt(), hit = null, netT = 0, glove = v3(lean / PPM, 1.05, -0.3), tilt = 0, manAt = home, manTilt = 0;
     if (phase === 'ready' || phase === 'hold' || phase === 'draw') {
       // Everything slows down while you flick, so a good shot feels like yours
       const slow = phase === 'draw' ? 0.4 : 1, want = gaze * 140, fooled = Math.abs(lean) > 20 && want * lean < lean * lean;
       lean += (want - lean) * (1 - Math.exp(-dt * slow * keep * (fooled ? 0.004 : 0.03)));
-      if (phase !== 'draw' && !calm.matches) pan += (base - gaze * 24 - pan) * (1 - Math.exp(-dt * 6));
+      if (phase !== 'draw' && !calm.matches) pan += (-gaze * 24 - pan) * (1 - Math.exp(-dt * 6));
       if (rival) rush = Math.min(1, rush + (dt * slow) / rushTime);
-      if (phase === 'ready' && !still) { bx += (720 - bx) * (1 - Math.exp(-dt * 8)); by += (796 - by) * (1 - Math.exp(-dt * 8)); }
-      $('keeper').style.transform = `translateX(${lean}px) rotate(${lean * 0.07}deg)`;
-      ball.style.transform = `translate(${bx - 720}px,${by - 796}px) rotate(${(bx - 720) * 1.1}deg)`;
-      $('shade').style.transform = `translate(${bx - 720}px,${by - 796 + 48}px)`;
-      $('feet').style.transform = still ? 'translate(0,90px) scale(1.12)' : `translate(${(bx - 720) * 0.8}px,${(by - 796) * 0.4}px)`;
+      if (phase === 'ready' && !still) shuffle += -shuffle * (1 - Math.exp(-dt * 8));
+      glove = v3(lean / PPM, 1.05, -0.3); manAt = add3(home, mul3(right, shuffle));
+      if (still) manAt = sub3(sub3(home, mul3(dir, 0.8)), mul3(right, 0.35));
       if (rush >= 1) { path = []; draw(); finish('block'); }
     }
-    $('rival').style.transform = `translate(${rush * 400}px,${rush * 170}px) scale(${0.5 + rush * 0.8})`;
     if (phase === 'run') {
       steps = Math.min(1, steps + dt / 0.6);
-      const back = 1 - steps; $('me').classList.add('run');
-      $('feet').style.transform = `translate(0,${90 * back - Math.abs(Math.sin(steps * 14)) * 12}px) scale(${1 + 0.12 * back})`;
+      manAt = sub3(sub3(home, mul3(dir, 0.8 * (1 - steps))), mul3(right, 0.35 * (1 - steps))); manAt.y = Math.abs(Math.sin(steps * 14)) * 0.08;
       if (steps === 1) kick();
     } else if (fly) {
+      if (phase === 'fly' || phase === 'done') { const k2 = clamp((clock - kickAt) / 0.22, 0, 1); manTilt = Math.sin(Math.PI * k2) * 9; manAt = add3(home, mul3(dir, 0.3 * k2)); }
       fly.t = calm.matches ? fly.time + 0.4 : fly.t + dt;
-      const k = Math.min(1, fly.t / fly.time), ease = 1 - Math.pow(1 - k, 1.6), n = fly.route.length - 1, i = Math.min(n - 1, Math.floor(ease * n)), m = ease * n - i;
-      let x = fly.route[i].x + (fly.route[i + 1].x - fly.route[i].x) * m, y = fly.route[i].y + (fly.route[i + 1].y - fly.route[i].y) * m;
-      const after = clamp((fly.t - fly.time) / 0.4, 0, 1), end = fly.result === 'wall' ? 0.35 : 1;
+      const k = Math.min(1, fly.t / fly.time), ease = 1 - Math.pow(1 - k, 1.6), end = fly.result === 'wall' ? 0.35 : 1, over = Math.max(0, fly.t - fly.time);
+      P = flight(Math.min(ease, 1) * fly.cut);
       zoom = calm.matches ? 1 : 1 + 0.14 * ease * end;
-      const inNet = fly.result === 'goal' && k === 1 ? fly.t - fly.time : 0;
-      if (inNet) { y += (480 - 28 * S - y) * dropTo(inNet); zoom += calm.matches ? 0 : 0.3 * Math.min(1, inNet / 0.5); $('net').style.visibility = ''; $('hold').style.zIndex = 1; drawNet($('net'), fly.spot, inNet); }
-      if (fly.result === 'post' || fly.result === 'corner') { x += (x > 720 + pan ? 1 : -1) * 190 * after; y += (fly.result === 'corner' ? -60 : 120) * after; }
-      if (fly.result === 'wall') { x += (x > 720 + pan ? 1 : -1) * 120 * after; y += 150 * after * after; }
-      const at = (v, o) => o + (v - o) * zoom;
-      ball.style.transform = `translate(${at(x, 720 + pan) - 720}px,${at(y, 480) - 796}px) scale(${(1 - (1 - 0.4 * S) * ease * end) * zoom * (1 - 0.2 * Math.min(1, inNet * 5))}) rotate(${ease * 720}deg)`;
-      const floor = fly.route[0].y + (480 - fly.route[0].y) * ease * end;
-      $('shade').style.transform = `translate(${at(x, 720 + pan) - 720}px,${at(floor, 480) - 796 + 14}px) scale(${1 - 0.65 * ease * end})`;
-      $('feet').style.transform = `translate(${(bx - 720) * 0.8}px,${ease * 120}px)`; if ($('spot')) $('spot').style.transform = `translateY(${ease * 120}px)`;
-      const g = clamp((fly.t - 0.1) / (fly.time - 0.1), 0, 1), glide = 1 - (1 - g) * (1 - g), from = fly.from - 720;
-      if (fly.result !== 'wall') $('keeper').style.transform = `translate(${from + (fly.diveX - from) * glide}px,${fly.diveY * glide - Math.sin(Math.PI * g) * 26}px) rotate(${fly.tilt * glide}deg)`;
-      if (k === 1 && phase === 'fly') finish(fly.result);
+      if (k === 1) {
+        const E = flight(fly.cut), g = 9.8;
+        if (fly.result === 'goal') { netT = over; hit = fly.E; P = v3(E.x, E.y + (0.11 - E.y) * dropTo(over), Math.min(1.5, over * 7)); zoom += calm.matches ? 0 : 0.3 * Math.min(1, over / 0.5); }
+        else if (fly.result === 'saved') P = add3(fly.dive, v3(0, 0, 0.05));
+        else if (fly.result === 'corner') P = add3(E, v3(fly.side * 3 * over, Math.max(0.11 - E.y, 2.5 * over - 4 * over * over), 3 * over));
+        else if (fly.result === 'post') P = add3(E, v3(fly.side * 2.5 * over, Math.max(0.11 - E.y, 1.5 * over - g / 2 * over * over), -6 * over));
+        else if (fly.result === 'wide') P = add3(E, v3(Math.sign(E.x || 1) * 2 * over, -Math.min(E.y - 0.11, g / 2 * over * over), 9 * over));
+        else if (fly.result === 'wall') P = add3(E, v3(fly.side * 1.5 * over, Math.max(0.11 - E.y, 1.5 * over - g / 2 * over * over), -5 * over));
+        if (phase === 'fly') finish(fly.result);
+      }
+      // The keeper's gloves fly to where he thinks the ball is going
+      const gl = clamp((fly.t - 0.1) / (fly.time - 0.1), 0, 1), glide = 1 - (1 - gl) * (1 - gl);
+      if (fly.result !== 'wall') { glove = add3(lerp3(v3(lean / PPM, 1.05, -0.3), fly.dive, glide), v3(0, -Math.sin(Math.PI * gl) * 0.25, 0)); tilt = fly.tilt * glide; }
     }
-    const view = `translateX(${pan}px) perspective(9000px) rotateY(${turn}rad) scale(${S * zoom})`;
-    $('world').style.transform = $('hold').style.transform = view; moveSet('front', view, 720, 480);
+    // Draw: the stadium pictures, then the net, then everything else from the back to the front
+    ctx.setTransform(px, 0, 0, px, -box.x0 * px, -box.y0 * px);
+    ctx.save();
+    ctx.translate(goalMid.x + pan, goalMid.y); ctx.scale(zoom, zoom); ctx.translate(-goalMid.x, -goalMid.y);
+    ctx.drawImage(scene.bg, box.x0, box.y0, box.w, box.h);
+    if (!calm.matches) { const hop = (k) => Math.max(0, Math.sin(clock * (11 + k * 2) + k * 2)) * 3; ctx.drawImage(scene.crowd[0], 0, 0, scene.crowd[0].width, scene.crowd[0].height * (scene.crowdH / box.h), box.x0, box.y0 - hop(0), box.w, scene.crowdH); ctx.drawImage(scene.crowd[1], 0, 0, scene.crowd[1].width, scene.crowd[1].height * (scene.crowdH / box.h), box.x0, box.y0 - hop(1), box.w, scene.crowdH); }
+    else { ctx.drawImage(scene.crowd[0], box.x0, box.y0, box.w, box.h); ctx.drawImage(scene.crowd[1], box.x0, box.y0, box.w, box.h); }
+    drawNet3(ctx, cam, hit, netT);
+    const items = [{ p: v3(0, 1.2, 0), draw: () => drawPosts3(ctx, cam) }, { p: glove, draw: () => { const q = cam.project(glove); if (q.z < NEAR || !gSpr.img.complete) return; const w = q.s * 0.95; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate((tilt * Math.PI) / 180); ctx.drawImage(gSpr.img, -w / 2, -w / 2, w, w); ctx.restore(); } }];
+    items.push({ p: P, draw: () => {
+      const q = cam.project(P), f = cam.project(v3(P.x, 0, P.z)); if (q.z < NEAR) return;
+      const r = q.s * 0.2;
+      ctx.fillStyle = 'rgba(4,16,10,.3)'; ctx.beginPath(); ctx.ellipse(f.x, f.y, r * 1.1, r * 0.35, 0, 0, 7); ctx.fill();
+      if (!bSpr.img.complete) return;
+      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(fly ? clock * 12 : shuffle); ctx.drawImage(bSpr.img, -r, -r, 2 * r, 2 * r); ctx.restore();
+    } });
+    items.push({ p: manAt, draw: () => drawMan(ctx, cam, me, manAt, 1.85, manTilt) });
+    for (const m of wallMen) items.push({ p: m.p, draw: () => drawMan(ctx, cam, m.spr, v3(m.p.x, fly && fly.t > fly.time * 0.3 && !calm.matches ? Math.max(0, Math.sin(Math.min(1, (fly.t - fly.time * 0.3) / 0.5) * Math.PI)) * 0.45 : 0, m.p.z)) });
+    for (const o of rest) items.push({ p: o.p, draw: () => drawMan(ctx, cam, o.spr, v3(o.p.x, calm.matches ? 0 : Math.max(0, Math.sin(clock * 5 + o.bob)) * 0.05, o.p.z)) });
+    if (foe) { const R = lerp3(rivalFrom, add3(B0, mul3(right, 0.6)), rush); items.push({ p: R, draw: () => drawMan(ctx, cam, foe, v3(R.x, calm.matches ? 0 : Math.abs(Math.sin(clock * 12)) * 0.07, R.z)) }); }
+    items.map((it) => ({ ...it, z: cam.toCam(it.p).z })).sort((a, b) => b.z - a.z).forEach((it) => it.draw());
+    ctx.restore();
+    // Keep the invisible ball button over the ball, for keyboards and screen readers
+    const b = ballScreen(); ball.style.transform = `translate(${b.x - 720}px,${b.y - 796}px)`;
     requestAnimationFrame(tick);
   }
+  const rushTime = rival ? 5.5 + rival.away * 1.1 : 0;
+  Promise.all([me, foe, bSpr, gSpr, ...wallMen.map((m) => m.spr), ...rest.map((o) => o.spr)].filter(Boolean).map((x) => x.ready)).then(() => { if (s === session) requestAnimationFrame(tick); });
   ball.focus({ preventScroll: true });
-  requestAnimationFrame(tick);
   return new Promise((go) => { out = (r) => go(r === 'wall' ? 'block' : r); });
 }
 // Evens out a hand drawn stroke so the ball glides along it
