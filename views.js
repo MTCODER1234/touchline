@@ -70,7 +70,7 @@ function splitCrowd(defs) {
 // Only the few moving pieces are touched, so the rest of the page never has to be worked out again
 let hops = 0;
 setInterval(() => {
-  if (document.hidden || calm.matches) return;
+  if (document.hidden) return;
   const fans = scenery.dataset.on ? scenery.querySelectorAll('.set.on .fans') : stage.querySelectorAll('.fans');
   if (!fans.length && !scenery.dataset.on) return;
   hops++;

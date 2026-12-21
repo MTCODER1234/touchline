@@ -100,7 +100,8 @@ const glovesSprite = (kit) => sprite(`gloves${JSON.stringify(kit)}`, gloves(kit)
    bg holds the sky, stands, still fans, ad boards and the pitch; crowd holds the fans who bounce, in two groups */
 const BRANDS = [['Fizzaroo', '#FF8A1F', '#fff'], ['Glidewing', '#1E7FC8', '#fff'], ['Wombat Burgers', '#7A3A12', '#FFE3B0'], ['Dotwise', '#001530', '#fff'], ['Boltzee', '#F9E11E', '#0C1226'], ['Kickaroo', '#E1261C', '#fff'], ['Snaplet', '#5B2BB5', '#fff']];
 function buildStadium(cam, box, { night, home, away, teams = null, cl = false }) {
-  const bg = canvasFor(box), ctx = bg.ctx;
+  const bg = canvasFor(box);
+  let ctx = bg.ctx; // the banners are drawn on the bouncing crowd pictures instead, so they move with the fans
   // A closed roof over everything, like a big modern stadium: pale steel by day, dark with lights at night
   const sky = ctx.createLinearGradient(0, box.y0, 0, box.y0 + box.h * 0.6);
   sky.addColorStop(0, night ? '#151C2E' : '#C3CCD6'); sky.addColorStop(1, night ? '#27324C' : '#E6EAEE');
@@ -242,16 +243,18 @@ function buildStadium(cam, box, { night, home, away, teams = null, cl = false })
     }
   }
   // Club flags on poles, waved by fans in the bouncing groups so they bob up and down with them
+  const shade = night ? 0.7 : 0.8; // flags and banners are toned down like the fans, so the dark stand shows through a little
   const poleFlag = (c, st, d, l, team, k) => {
     const h = hAt(d) + 1, dir = k % 2 ? 1 : -1, W = 4, top = h + 4.4, bot = h + 1.8, kit = team.kit;
     const base = cam.project(st.pt(d, h, l)), tip = cam.project(st.pt(d, top, l));
     if (base.z < NEAR || base.s < 1.3 || tip.x < box.x0 - 60 || tip.x > box.x0 + box.w + 60 || tip.y > box.y0 + box.h) return;
     const edge = (y, u) => cam.project(st.pt(d + Math.sin(u * 4.2 + k) * 0.45 * u, y + Math.sin(u * 3 + k) * 0.12 * u, l + u * W * dir));
     const cloth = (y0, y1, fill) => { const us = [0, 0.25, 0.5, 0.75, 1], pts = [...us.map((u) => edge(y1, u)), ...us.reverse().map((u) => edge(y0, u))]; c.fillStyle = fill; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.closePath(); c.fill(); };
-    c.strokeStyle = '#DDE2E8'; c.lineWidth = Math.max(1, base.s * 0.07); c.beginPath(); c.moveTo(base.x, base.y); c.lineTo(tip.x, tip.y); c.stroke();
+    c.globalAlpha = shade; c.strokeStyle = '#DDE2E8'; c.lineWidth = Math.max(1, base.s * 0.07); c.beginPath(); c.moveTo(base.x, base.y); c.lineTo(tip.x, tip.y); c.stroke();
     const f = (top - bot) / 2.6; cloth(bot, top, kit.c1); cloth(bot + 0.72 * f, top - 0.72 * f, kit.c2); cloth(bot + 0.88 * f, top - 0.88 * f, kit.c1);
     const img = crestSprite(team.badge), mid = edge((top + bot) / 2, 0.5), hh = Math.abs(edge(top, 0.5).y - edge(bot, 0.5).y) * 0.78;
     if (img && img.img.complete && img.img.naturalWidth && hh > 7) { const ww = hh * (img.img.naturalWidth / img.img.naturalHeight); c.drawImage(img.img, mid.x - ww / 2, mid.y - hh / 2, ww, hh); }
+    c.globalAlpha = 1;
   };
   let fk = 0;
   for (const st of [...ends, ...sides]) {
@@ -262,7 +265,9 @@ function buildStadium(cam, box, { night, home, away, teams = null, cl = false })
       poleFlag(layers[fk % 2].ctx, st, d, l, st.team < 0 ? T[fk % 2] : T[st.team], fk);
     }
   }
-  banners.forEach((b) => b.draw());
+  // The long name banners at the very front stay still; every other banner and flag bobs with one of the two groups of fans
+  banners.forEach((b, i) => { ctx = b.d0 < 3 ? bg.ctx : layers[i % 2].ctx; ctx.globalAlpha = shade; b.draw(); ctx.globalAlpha = 1; });
+  ctx = bg.ctx;
 
   // The grass, mown in stripes, with a darker strip round the outside
   const g1 = night ? '#2E7A3D' : '#3F9A4E', g2 = night ? '#296E37' : '#378B45', out = night ? '#215A2D' : '#2F7A3C';

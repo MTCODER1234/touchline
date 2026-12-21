@@ -224,8 +224,7 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
     ctx.save();
     ctx.translate(goalMid.x + pan, goalMid.y); ctx.scale(zoom, zoom); ctx.translate(-goalMid.x, -goalMid.y);
     ctx.drawImage(scene.bg, box.x0, box.y0, box.w, box.h);
-    if (!calm.matches) { const hop = (k) => Math.max(0, Math.sin(clock * (11 + k * 2) + k * 2)) * 3; ctx.drawImage(scene.crowd[0], 0, 0, scene.crowd[0].width, scene.crowd[0].height * (scene.crowdH / box.h), box.x0, box.y0 - hop(0), box.w, scene.crowdH); ctx.drawImage(scene.crowd[1], 0, 0, scene.crowd[1].width, scene.crowd[1].height * (scene.crowdH / box.h), box.x0, box.y0 - hop(1), box.w, scene.crowdH); }
-    else { ctx.drawImage(scene.crowd[0], box.x0, box.y0, box.w, box.h); ctx.drawImage(scene.crowd[1], box.x0, box.y0, box.w, box.h); }
+    { const hop = (k) => Math.max(0, Math.sin(clock * (11 + k * 2) + k * 2)) * 3; ctx.drawImage(scene.crowd[0], 0, 0, scene.crowd[0].width, scene.crowd[0].height * (scene.crowdH / box.h), box.x0, box.y0 - hop(0), box.w, scene.crowdH); ctx.drawImage(scene.crowd[1], 0, 0, scene.crowd[1].width, scene.crowd[1].height * (scene.crowdH / box.h), box.x0, box.y0 - hop(1), box.w, scene.crowdH); }
     drawNet3(ctx, cam, hit, netT);
     const items = [{ p: v3(0, 1.2, 0), draw: () => drawPosts3(ctx, cam) }, { p: glove, draw: () => { const q = cam.project(glove); if (q.z < NEAR || !gSpr.img.complete) return; const w = q.s * 0.95; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate((tilt * Math.PI) / 180); ctx.drawImage(gSpr.img, -w / 2, -w / 2, w, w); ctx.restore(); } }];
     items.push({ p: P, draw: () => {
@@ -362,7 +361,7 @@ function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall 
     const camT = () => ctx.translate(Math.round(pan), calm.matches ? 0 : Math.round((520 - pos.y) * 0.05));
     camT();
     ctx.drawImage(scene.bg, wideBox.x0, wideBox.y0, wideBox.w, wideBox.h);
-    const hop = (n) => (calm.matches ? 0 : Math.max(0, Math.sin(t * (11 + n * 2) + n * 2)) * 3);
+    const hop = (n) => Math.max(0, Math.sin(t * (11 + n * 2) + n * 2)) * 3;
     scene.crowd.forEach((c, n) => ctx.drawImage(c, 0, 0, c.width, c.height * (scene.crowdH / wideBox.h), wideBox.x0, wideBox.y0 - hop(n), wideBox.w, scene.crowdH));
     const items = [{ p: manAt, draw: () => drawMan(ctx, cam, him, manAt, 1.85, (t >= run && t < run + 0.25 ? 8 : 0) + tell * late * 9) }];
     for (const m of wallMen) items.push({ p: m.p, draw: () => drawMan(ctx, cam, m.spr, v3(m.p.x, t > run && t < run + 0.6 && !calm.matches ? Math.sin(((t - run) / 0.6) * Math.PI) * 0.45 : 0, m.p.z)) });
@@ -436,7 +435,7 @@ function concede(fp, kit) {
       const mid = cam.project(v3(0, 1.1, 0));
       ctx.save(); ctx.translate(mid.x, mid.y); ctx.scale(zoom, zoom); ctx.translate(-mid.x, -mid.y);
       ctx.drawImage(scene.bg, box.x0, box.y0, box.w, box.h);
-      const hop = (k) => (calm.matches ? 0 : Math.max(0, Math.sin(t * (11 + k * 2) + k * 2)) * 3);
+      const hop = (k) => Math.max(0, Math.sin(t * (11 + k * 2) + k * 2)) * 3;
       scene.crowd.forEach((c, k) => ctx.drawImage(c, 0, 0, c.width, c.height * (scene.crowdH / box.h), box.x0, box.y0 - hop(k), box.w, scene.crowdH));
       drawNet3(ctx, cam, fly < 1 ? null : hit, t);
       const ball = () => { const q = cam.project(P); if (q.z < NEAR || !bSpr.img.complete) return; const r = q.s * 0.17; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(t * 5); ctx.drawImage(bSpr.img, -r, -r, 2 * r, 2 * r); ctx.restore(); };

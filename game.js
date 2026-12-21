@@ -333,7 +333,7 @@ function panel(p, o) {
     if (ui.mode === 'lob') body += `<p class="mut">Choose a teammate at least ${LOB_MIN} squares away. Opponents next to him make it harder.</p>`;
     if (ui.mode === 'sub') body += `<p class="mut">Choose who comes on from your dugout.</p>`;
   }
-  return `<div class="row" style="justify-content:space-between"><span class="row" style="gap:5px" role="img" aria-label="${n} actions left">${pips}</span><span style="white-space:nowrap">Turn ${m.turn} of ${m.length || TURNS}</span></div>${body}<p class="log" aria-live="polite" style="margin-top:auto">${esc(note)}</p>${evHtml}${isBot() ? '' : '<button class="ghost" data-a="end">End turn</button>'}`;
+  return `<div class="row" style="justify-content:space-between"><span class="row" style="gap:5px" role="img" aria-label="${n} actions left">${pips}</span><span style="white-space:nowrap">Turn ${m.turn} of ${m.length || TURNS}</span></div>${body}<p class="log" aria-live="polite" style="margin-top:auto">${esc(note)}</p>${evHtml}${isBot() ? '' : '<div class="row" style="gap:10px"><button class="ghost" data-a="tactics" style="flex:1;padding:0 12px">Tactics</button><button class="ghost" data-a="end" style="flex:1.5">End turn</button></div>'}`;
 }
 
 /* ---------- a player's turn ---------- */
@@ -372,6 +372,12 @@ function humanTurn() {
      
       if (a === 'menu') return menu(() => sync(), () => { note = `${G.teams[me()].name} switch to ${G.teams[me()].formation}`; leave(); });
       if (a === 'end') return leave();
+      if (a === 'tactics') {
+        const keep = stage.onclick; stage.onclick = null;
+        const changed = await tactics(me()); stage.onclick = keep;
+        if (changed) { note = `${G.teams[me()].name} switch to ${G.teams[me()].formation}`; return leave(); }
+        return sync();
+      }
       if (m.actions <= 0) return;
       if (a === 'fire') { ui.mode = null; return leave(sel); }
       if (a === 'tackle') { const r = doTackle(G, sel); return after(r); }
