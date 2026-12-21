@@ -164,7 +164,12 @@ function clubArt(b) {
   const id = 'c' + ++uid, shape = CLUB_SHAPES[b.shape], [block, x, y, size, swap] = CLUB_FIELDS[b.field];
   return `<defs><clipPath id="${id}"><path d="${shape}"/></clipPath></defs><path d="${shape}" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/><g clip-path="url(#${id})"><rect width="100" height="120" fill="${b.c1}"/><path d="${block}" fill="${b.c2}"/></g><path d="${shape}" fill="none" stroke="${b.c2}" stroke-width="6" stroke-linejoin="round"/><path d="${EMBLEMS[b.emblem]}" transform="translate(${x} ${y}) scale(${size})" fill="${swap ? b.c1 : b.c2}" fill-rule="evenodd"/>`;
 }
+// Real club badges, when a crests folder sits next to the game. Without it the flat crests are drawn instead
+let realCrests = false;
+const crestProbe = new Image(); crestProbe.onload = () => { realCrests = true; }; crestProbe.src = 'crests/real-madrid.png';
+const crestSlug = (name) => name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 function crestInner(b) {
+  if (b.img && realCrests) return `<image href="${b.img}" x="-5" y="-4" width="110" height="128" preserveAspectRatio="xMidYMid meet"/>`;
   if (b.emblem) return clubArt(b);
   if (b.code) return tagArt(b);
   const id = 'c' + ++uid, shape = SHAPES[b.shape];

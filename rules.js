@@ -172,7 +172,7 @@ function reach(G, p) {
 }
 function canTackle(G, p) {
   const o = byId(G, G.match.owner);
-  return o && teamOf(G, o) !== teamOf(G, p) && o.role !== 'GK' && !p.tackled && !isOut(G, p) && p.role !== 'GK' && dist(p, o) === 1;
+  return o && teamOf(G, o) !== teamOf(G, p) && !p.tackled && !isOut(G, p) && p.role !== 'GK' && dist(p, o) === 1;
 }
 
 /* ---------- actions ---------- */
@@ -344,9 +344,10 @@ function botAction(G) {
     const field = mine.filter((p) => p.role !== 'GK'), free = [...field], jobs = new Map();
     const goalSide = (q) => ({ x: clamp(q.x - dir, 1, 15), y: q.y + (Math.abs(q.y - 5) > 2 ? Math.sign(5 - q.y) : 0) });
     const take = (cell) => { free.sort((a, b) => dist(a, cell) - dist(b, cell)); return free.shift(); };
+    // Someone always closes down the ball, the keeper included
+    const presser = take(o);
+    if (presser) jobs.set(presser.id, { cell: danger ? goalSide(o) : { x: o.x, y: o.y }, press: true });
     if (danger) {
-      const presser = take(danger);
-      if (presser) jobs.set(presser.id, { cell: goalSide(danger), press: true });
       const threats = onPitch(G, 1 - t).filter((q) => q !== o && q.role !== 'GK' && goalDist(q, 1 - t) <= 9).sort((a, b) => goalDist(a, 1 - t) - goalDist(b, 1 - t)).slice(0, 3);
       for (const q of threats) { const p = take(q); if (p) jobs.set(p.id, { cell: goalSide(q) }); }
     }
@@ -365,7 +366,7 @@ function botAction(G) {
       const job = jobs.get(p.id), T = job.cell;
       for (const c of reach(G, p)) {
         let v = (dist(p, T) - dist(c, T)) * 0.08 - 0.012 * dist(p, c) + (crowd(p, p) - crowd(c, p)) * 0.05;
-        if (job.press && danger) v += (dist(c, danger) === 1 ? 0.3 : 0) - (dist(p, danger) === 1 ? 0.3 : 0) + (between(danger, own).some((s) => dist(s, c) === 0) ? 0.1 : 0);
+        if (job.press) v += (dist(c, o) === 1 ? 0.3 : 0) - (dist(p, o) === 1 ? 0.3 : 0) + (danger && between(danger, own).some((s) => dist(s, c) === 0) ? 0.1 : 0);
         if (v > 0.05) options.push({ t: 'move', p, ...c, v: v + jitter() });
       }
     }
