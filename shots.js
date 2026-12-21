@@ -78,6 +78,7 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
   const wallX = wall ? 720 + (Math.random() < 0.5 ? -1 : 1) * 70 : 0, W = wall ? { l: wallX - 170, r: wallX + 170, t: 508, b: 622 } : null;
   const how = still ? (wall ? 'Flick the ball around the wall or over it' : 'Hold the ball and sway to shift the keeper, then flick') : 'Hold the ball, shuffle it one way, then flick it at goal';
   buildScenery(); setScene('front');
+  scenery.querySelector('#front ellipse[cy="630"]').style.visibility = still && !wall ? 'hidden' : ''; // at a penalty the ball sits on the spot
   stage.innerHTML = `<div class="fp" id="fp"><div class="world" id="world">${NET('net', 'visibility:hidden')}</div>
     <div class="world" id="hold"><div class="abs" id="keeper" style="left:649px;top:344px">${gloves(rivalKit)}</div></div>
     ${wall ? `<div class="abs" style="left:${W.l - 6}px;top:444px;display:flex;align-items:flex-end;height:182px">${[4, 6, 3, 5].map((n) => `<span style="width:88px;display:flex;justify-content:center">${floatFig(142, n, rivalKit)}</span>`).join('')}</div>` : ''}
@@ -85,6 +86,7 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
     <svg class="abs" width="1440" height="900" style="left:0;top:0;pointer-events:none" aria-hidden="true"><path id="trace" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/></svg>
     <div class="abs" id="feet" style="left:0;top:0;pointer-events:none"><svg class="abs" id="plant" width="180" height="280" style="left:470px;top:722px;transform:rotate(5deg)" aria-hidden="true">${boot}</svg>
     <svg class="abs" id="foot" width="180" height="280" style="left:790px;top:740px;transform:rotate(8deg);" aria-hidden="true">${boot}</svg></div>
+    ${still && !wall ? '<div class="abs" style="left:640px;top:812px;width:160px;height:48px;border-radius:50%;background:#fff;pointer-events:none"></div>' : ''}
     <div class="abs" id="shade" style="left:666px;top:781px;width:108px;height:30px;border-radius:50%;background:#04101F;opacity:.35;pointer-events:none"></div>
     <button class="abs" id="kickball" aria-label="Ball. Hold it and drag to shoot. With a keyboard, press A or D to sway, aim with the arrow keys and press Enter" style="left:666px;top:742px;width:108px;height:108px;border-radius:50%;touch-action:none;cursor:grab">${ballSvg(108)}</button>
     ${tag('left', esc(shooter.name), 'Shooting', shoot, 'var(--hot)')}${tag('right', esc(keeper.name), 'Keeping', keep, 'var(--cool)')}
@@ -249,10 +251,18 @@ function glove(colour) {
 // Taller posts, so the camera can tilt without showing where they end
 ART.frame = ART.frame.replaceAll('M106 900V110H1334V900', 'M106 1020V110H1334V1020').replace('style="', 'style="overflow:visible;');
 const groundAt = (z) => 330 + 620 / z;
+// Other players stand further up the pitch, small with distance. At a penalty they wait outside the box
+function others(pen, wall, num, kit, rivalKit) {
+  const spots = pen ? [[-520, 9, 1], [-380, 10.5, 0], [-250, 9.5, 1], [300, 10, 1], [430, 9, 0], [560, 10.5, 1]] : wall ? [[-560, 7.5, 1], [400, 9, 0], [540, 6.5, 1], [250, 11, 1]] : [[-470, 6, 0], [-260, 9.5, 1], [360, 7.5, 1], [540, 5, 0], [150, 11, 0]];
+  const nums = [2, 3, 4, 5, 6, 7, 8, 10, 11, 14, 17, 19].filter((n) => n !== num);
+  return spots.map(([x, z, theirs], i) => { const size = 600 / z; return `<div class="abs" style="left:${720 + x - size / 2}px;top:${groundAt(z) - size * 0.93}px">${floatFig(size, nums[(i * 5) % nums.length], theirs ? rivalKit : kit)}</div>`; }).join('');
+}
 function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall = false, still = wall, title = 'You’re in goal' }) {
-  const s = session, z = clamp(d, 1.5, 8), ground = groundAt(z), size = clamp(600 / z, 96, 380), k = Math.min(d, 7), o = edge(kit);
+  // A penalty is taken from the spot, so he stands as far back as the spot on the grass
+  const pen = still && !wall, s = session, z = pen ? 3.2 : clamp(d, 1.5, 8), ground = groundAt(z), size = clamp(600 / z, 96, 380), k = Math.min(d, 7), o = edge(kit);
   buildScenery(); setScene('behind');
   stage.innerHTML = `<div class="fp" id="fp" tabindex="0" aria-label="You are in goal. Move your gloves with the mouse, a finger or the arrow keys" style="cursor:none"><div class="abs" id="cam" style="inset:0;transform-origin:720px 900px;will-change:transform">
+      ${others(pen, wall, shooter.num, kit, rivalKit)}
       <div class="abs${still ? '' : ' run'}" id="man" style="left:${720 - size / 2}px;top:${ground - size * 0.93}px;transform-origin:50% 93%">${floatFig(size, shooter.num, rivalKit)}</div>
       ${wall ? `<div class="abs" style="left:350px;top:${ground - 40}px;display:flex">${[4, 6, 3].map((n) => `<span style="width:96px;display:flex;justify-content:center">${floatFig(158, n, kit)}</span>`).join('')}</div>` : ''}
       <div class="abs" id="shade" style="left:666px;top:0;width:108px;height:30px;border-radius:50%;background:#04101F;opacity:.4"></div>

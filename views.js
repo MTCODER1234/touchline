@@ -45,6 +45,54 @@ function setScene(on) { scenery.dataset.on = on; for (const el of scenery.childr
 new MutationObserver(fit).observe(stage, { childList: true });
 addEventListener('resize', fit); fit();
 
+/* ---------- the board's stadium: fans that bounce and ads that scroll ---------- */
+// The stadium is split into layers. The bouncing fans and the scrolling ads sit on their own layers and only move, so the browser never redraws them
+let boardCache = '';
+function boardArt() {
+  if (boardCache) return boardCache;
+  const s = ART.stadium, open = s.slice(0, s.indexOf('>') + 1), defsEnd = s.indexOf('</defs>');
+  let defs = s.slice(s.indexOf('<defs>') + 6, defsEnd), body = s.slice(defsEnd + 7, -6);
+  // Each fan in a crowd tile goes to one of three groups: still, bouncing, or bouncing a beat later
+  const moving = ['', ''];
+  defs = defs.replace(/<pattern id="(\w+)"([^>]*)>([\s\S]*?)<\/pattern>/g, (all, id, attrs, inner) => {
+    const parts = inner.match(/<(rect|path|circle)[^>]*>(?:<\/\1>)?/g), keep = [parts[0]], go = [[], []];
+    let fan = [], n = 0;
+    const done = () => { if (fan.length) { const g = (n * 7 + 3) % 5; (g < 2 ? keep : go[g < 4 ? 0 : 1]).push(...fan); n++; fan = []; } };
+    for (const p of parts.slice(1)) {
+      const starts = /stroke=/.test(p) || /V18Q/.test(p);
+      if (starts && !(fan.length === 1 && /stroke=/.test(fan[0]))) done();
+      fan.push(p);
+    }
+    done();
+    go.forEach((g, k) => { moving[k] += `<pattern id="m${k}${id}"${attrs}>${g.join('')}</pattern>`; });
+    return `<pattern id="${id}"${attrs}>${keep.join('')}</pattern>`;
+  });
+  // The rings of seats, each tier without the one inside it, so the bouncing fans stay in their own tier
+  const tiers = [...body.matchAll(/<path d="(M580\.0 \d+H\d+[^"]*)" fill="url\(#(\w+)\)"><\/path>/g)].map((m) => [m[1], m[2]]);
+  const inner = { h: 'M580 106H140Q116 106 116 130V770Q116 794 140 794H580Z', a: 'M580 106H1020Q1044 106 1044 130V770Q1044 794 1020 794H580Z' };
+  const holeOf = (i) => (i + 2 < tiers.length ? tiers[i + 2][0] : inner[tiers[i][1][0]]);
+  const layer = (k) => `${open.replace('style="', `class="fans f${k}" style="`)}<defs>${moving[k]}</defs>${tiers.map(([d, id], i) => `<path fill-rule="evenodd" d="${d}${holeOf(i)}" fill="url(#m${k}${id})"/>`).join('')}</svg>`;
+  // The white lines between the tiers go on top, so a bouncing head never covers them
+  const lines = body.match(/<rect x="\d+" y="\d+" width="\d+" height="\d+" rx="\d+" fill="none" stroke="#FFFFFF" stroke-width="6"><\/rect>/g);
+  const cut = body.indexOf('<g stroke="#FFFFFF" stroke-width="4"');
+  const below = lines.reduce((b, l) => b.replace(l, ''), body.slice(0, cut)), above = lines.join('') + body.slice(cut);
+  // Ad boards: the six along the top, used for every strip
+  const ads = [];
+  for (const m of above.matchAll(/<svg x="([\d.]+)" y="106" width="141.4" height="20"/g)) {
+    let i = m.index, depth = 0, j = i;
+    const re = /<svg\b|<\/svg>/g; re.lastIndex = i;
+    for (let t; (t = re.exec(above)); ) { depth += t[0] === '</svg>' ? -1 : 1; if (!depth) { j = t.index + 6; break; } }
+    ads.push([+m[1], above.slice(i, j).replace(/^<svg x="[\d.]+" y="106"/, '<svg y="0"')]);
+  }
+  ads.sort((a, b) => a[0] - b[0]);
+  const loop = ads.length * 141.4, row = [...ads, ...ads].map(([, a], k) => a.replace('<svg y="0"', `<svg x="${(k * 141.4).toFixed(1)}" y="0"`)).join('');
+  const strip = (css, dir) => `<div class="ads" style="${css}"><svg width="${loop * 2}" height="20" class="${dir}" style="--loop:${-loop}px" aria-hidden="true">${row}</svg></div>`;
+  boardCache = `${open}<defs>${defs}</defs>${below}</svg>${layer(0)}${layer(1)}${open}${above}</svg>
+    ${strip('left:156px;top:106px;width:848.4px', 'go')}${strip('left:156px;top:774px;width:848.4px', 'back')}
+    ${strip('left:116px;top:732px;width:564px;transform:rotate(-90deg)', 'go')}${strip('left:1044px;top:168px;width:564px;transform:rotate(90deg)', 'go')}`;
+  return boardCache;
+}
+
 /* ---------- badges and kits ---------- */
 // Clubs in the Champions League get a plain name tag with three letters, the same for all of them
 const tagArt = (b) => `<rect x="0" y="22" width="100" height="76" rx="13" fill="${b.c1}" stroke="${lightness(b.c1) < 70 ? '#AFC0E4' : '#10223F'}" stroke-width="5"/><text x="50" y="78" text-anchor="middle" font-family="Saira Extra Condensed, Arial Narrow, sans-serif" font-weight="800" font-size="51" fill="${pale(b.c1) ? '#10223F' : '#fff'}">${b.code}</text>`;

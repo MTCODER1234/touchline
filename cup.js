@@ -185,8 +185,10 @@ function bracketHtml(cup) {
     return `<section class="${n === 4 ? 'last' : ''}"><h3>${name}</h3><div>${n === 4 ? CUP_ART(150) : ''}${list.map((k) => `<div class="tie ${isMine(k) ? 'you' : ''}">${side(k, 0)}${side(k, 1)}${k.pens ? `<small>${clubName(k.win)} on penalties</small>` : k.extra ? '<small>After extra time</small>' : ''}</div>`).join('')}</div></section>`;
   }).join('')}</div>`;
 }
-const fixturesHtml = (d) => `<h2 style="font-size:40px;margin-bottom:16px">Matchday ${d} fixtures</h2><div class="ties">${SEASON[d - 1].map(([a, b]) => `<div class="tie small ${a === YOU || b === YOU ? 'you' : ''}">${mark(a, 40)}<span>${clubName(a)}</span><b class="big">v</b><span>${clubName(b)}</span>${mark(b, 40)}</div>`).join('')}</div>`;
-const resultsHtml = (cup, d) => `<h2 style="font-size:40px;margin-bottom:16px">Matchday ${d} results</h2><div class="ties">${cup.results[d].map(([a, b, x, y]) => `<div class="tie small ${a === YOU || b === YOU ? 'you' : ''}">${mark(a, 40)}<span>${clubName(a)}</span><b class="big">${x} : ${y}</b><span>${clubName(b)}</span>${mark(b, 40)}</div>`).join('')}</div>`;
+// Each game is a small card with one club per line, so long names never wrap
+const tieLine = (a, b, x = '', y = '') => `<div class="tie line ${a === YOU || b === YOU ? 'you' : ''}">${[[a, x, y], [b, y, x]].map(([c, me, them]) => `<div class="${me !== '' && me < them ? 'lost' : ''}">${mark(c, 30)}<span>${clubName(c)}</span><b>${me}</b></div>`).join('')}</div>`;
+const fixturesHtml = (d) => `<h2 style="font-size:40px;margin-bottom:16px">Matchday ${d} fixtures</h2><div class="ties">${SEASON[d - 1].map(([a, b]) => tieLine(a, b)).join('')}</div>`;
+const resultsHtml = (cup, d) => `<h2 style="font-size:40px;margin-bottom:16px">Matchday ${d} results</h2><div class="ties">${cup.results[d].map(([a, b, x, y]) => tieLine(a, b, x, y)).join('')}</div>`;
 
 // The teams walk out: lights on, badges in
 async function walkout() {

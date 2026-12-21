@@ -38,6 +38,17 @@ svg { display:block; }
 .cheer .bobA { animation:bob .45s ease-in-out infinite alternate; } .cheer .bobB { animation:bob .38s ease-in-out infinite alternate; }
 @keyframes bob { to { transform:translateY(-12px); } }
 @keyframes ads { to { transform:translateX(-2760px); } }
+/* The board: fans bounce and the ad boards scroll, each on its own layer */
+.fans { pointer-events:none; will-change:transform; animation:fans .42s ease-in-out infinite alternate; }
+.fans.f1 { animation-duration:.5s; animation-delay:-.21s; }
+@keyframes fans { from { transform:translateY(1px); } to { transform:translateY(-3px); } }
+.ads { position:absolute; height:20px; overflow:hidden; transform-origin:0 0; pointer-events:none; }
+.ads svg { position:absolute; left:0; top:0; will-change:transform; animation:roll 34s linear infinite; }
+.ads svg.back { animation-direction:reverse; }
+@keyframes roll { to { transform:translateX(var(--loop)); } }
+.cheer .fans { animation-duration:.22s; }
+@media (prefers-reduced-motion: reduce) { .fans, .ads svg { animation:none; } }
+.phone.pitch #stage>.ads { display:none; }
 .corner { right:16px; top:16px; z-index:9; min-height:44px; padding:0 14px; border-radius:10px; background:var(--panel); color:var(--ink); font-size:15px; font-weight:600; }
 
 /* start and team */
@@ -142,6 +153,7 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .ties { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 16px; } .tie { background:var(--soft); border-radius:12px; } .tie.you { background:#FFE98F; } .tie .lost { opacity:.45; }
 .bracket { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; height:700px; } .bracket section { display:flex; flex-direction:column; min-width:0; } .bracket h3 { font:800 24px/1 var(--big); margin-bottom:8px; } .bracket section>div { flex:1; display:flex; flex-direction:column; justify-content:space-around; }
 .bracket .tie { padding:7px 9px; } .bracket .tie>div { display:flex; align-items:center; gap:6px; height:27px; font-size:14px; font-weight:600; } .bracket .tie span { flex:1; line-height:1; } .bracket .tie i { font-style:normal; font-weight:400; font-size:13px; color:var(--mut); } .bracket .tie b { font:800 21px/1 var(--big); } .bracket small { font-size:12px; line-height:1.1; display:block; }
+.tie.line { display:grid; gap:4px; padding:10px 16px; } .tie.line>div { display:flex; align-items:center; gap:12px; height:34px; font-size:17px; font-weight:600; } .tie.line span { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .tie.line b { font-size:22px; min-width:22px; text-align:right; }
 .tie.small { display:flex; align-items:center; justify-content:space-between; gap:7px; padding:10px 10px; min-height:88px; font-size:15px; line-height:1.2; font-weight:600; } .tie.small span { flex:1; } .tie.small span:last-child { text-align:right; } .tie.small b { font-size:24px; white-space:nowrap; }
 .start { width:340px; text-align:left; background:var(--soft); border-radius:18px; padding:24px; font-size:17px; box-shadow:0 6px 0 var(--line); } .start strong { display:block; font-size:40px; margin-bottom:8px; } .start:hover { background:#FFE98F; }
 
@@ -206,7 +218,7 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 /* Champions League */
 .phone .hub { flex-direction:row; padding:14px 16px; gap:16px; overflow:hidden; } .phone .hubside { width:270px; gap:10px; overflow-y:auto; } .phone .hubside>* { flex:none; } .phone .hubside h1 { font-size:32px; } .phone .hubside>.row:first-child svg { width:54px; height:54px; } .phone .nextup { padding:10px 12px; gap:4px; } .phone .nextup .fig { width:72px; height:72px; } .phone .nextup h2 { font-size:28px !important; } .phone .nextup strong { font-size:15px !important; } .phone .nextup>svg { width:80px; height:80px; } .phone .hubside .ghost { padding:0 8px; font-size:16px; } .phone .hubside p { font-size:15px !important; }
 .phone .hubmain { padding:12px 16px; overflow:auto; } .phone .hubmain h2 { font-size:30px !important; margin-bottom:10px !important; } .phone .tables { flex-direction:column; gap:0; } .phone .tables table { width:100%; flex:none; } .phone .tables table+table thead { display:none; } .phone .league { font-size:16px; } .phone .league td { width:40px; } .phone .league .who { width:auto; }
-.phone .keys { flex-wrap:wrap; gap:4px 16px; } .phone .ties { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } .phone .tie.small { min-height:56px; padding:8px 12px; font-size:15px; } .phone .bracket { width:960px; height:690px; } .phone .starts { gap:14px !important; } .phone .start { padding:16px; font-size:16px; } .phone .start strong { font-size:30px; }
+.phone .keys { flex-wrap:wrap; gap:4px 16px; } .phone .ties { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } .phone .tie.line { padding:6px 12px; gap:2px; } .phone .tie.line>div { height:28px; font-size:15px; gap:8px; } .phone .tie.small { min-height:56px; padding:8px 12px; font-size:15px; } .phone .bracket { width:960px; height:690px; } .phone .starts { gap:14px !important; } .phone .start { padding:16px; font-size:16px; } .phone .start strong { font-size:30px; }
 
 /* Champions League nights: deep blue across the whole mode */
 .cl .grass, .cl .page:not(.hub):not(.endcard):not(.clear) { --mut:#C3CCF5; background:radial-gradient(circle at 50% 0,rgba(76,98,255,.5),transparent 55%),linear-gradient(180deg,#101860,#070B33); }
