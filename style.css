@@ -286,3 +286,8 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 
 /* Paper 3D shot screen: one canvas, drawn past the edges on wide screens */
 .fp.v3 { overflow:visible; } #view3d { pointer-events:none; }
+
+/* On wide or tall screens the stage fills the screen. Pages stretch with it; the board and the home screen stay centred, with the side panel on the right edge */
+:root:not(.phone) #stage > :not(.page):not(.cupback):not(.over):not(.aside):not(.toast) { translate:var(--ox) var(--oy); }
+:root:not(.phone) .toast { translate:var(--ox) var(--oy); }
+:root:not(.phone) .aside { height:auto; bottom:0; }

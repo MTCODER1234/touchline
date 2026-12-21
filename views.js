@@ -24,7 +24,9 @@ function fit() {
   const scene = !!stage.querySelector('#fp, .event'), pitch = !scene && !!stage.querySelector('#pitch'), phone = small && !scene;
   for (const [name, on] of Object.entries({ small, phone, pitch: phone && pitch, upright: height > width })) root.classList.toggle(name, on);
   const [w, h] = !phone ? [1440, 900] : pitch ? [1150, 552] : [900, 470], k = Math.min(width / w, height / h);
-  const W = phone ? width / k : 1440, H = phone ? height / k : 900;
+  // Menus and the board take the whole screen: the stage grows to the screen's shape, and fixed layouts sit in the middle of it
+  const grow = phone || !scene, W = grow ? width / k : 1440, H = grow ? height / k : 900;
+  stage.style.setProperty('--ox', phone || !grow ? '0px' : (W - 1440) / 2 + 'px'); stage.style.setProperty('--oy', phone || !grow ? '0px' : (H - 900) / 2 + 'px');
   Object.assign(stage.style, { width: W + 'px', height: H + 'px', transform: `translate(${left + (width - W * k) / 2}px, ${top + (height - H * k) / 2}px) scale(${k})` });
 }
 // The stadium for both shot views is built once per match and waits behind the board, so switching to a shot is instant
