@@ -241,6 +241,27 @@ function buildStadium(cam, box, { night, home, away, teams = null, cl = false })
       }
     }
   }
+  // Club flags on poles, waved by fans in the bouncing groups so they bob up and down with them
+  const poleFlag = (c, st, d, l, team, k) => {
+    const h = hAt(d) + 1, dir = k % 2 ? 1 : -1, W = 4, top = h + 4.4, bot = h + 1.8, kit = team.kit;
+    const base = cam.project(st.pt(d, h, l)), tip = cam.project(st.pt(d, top, l));
+    if (base.z < NEAR || base.s < 1.3 || tip.x < box.x0 - 60 || tip.x > box.x0 + box.w + 60 || tip.y > box.y0 + box.h) return;
+    const edge = (y, u) => cam.project(st.pt(d + Math.sin(u * 4.2 + k) * 0.45 * u, y + Math.sin(u * 3 + k) * 0.12 * u, l + u * W * dir));
+    const cloth = (y0, y1, fill) => { const us = [0, 0.25, 0.5, 0.75, 1], pts = [...us.map((u) => edge(y1, u)), ...us.reverse().map((u) => edge(y0, u))]; c.fillStyle = fill; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.closePath(); c.fill(); };
+    c.strokeStyle = '#DDE2E8'; c.lineWidth = Math.max(1, base.s * 0.07); c.beginPath(); c.moveTo(base.x, base.y); c.lineTo(tip.x, tip.y); c.stroke();
+    const f = (top - bot) / 2.6; cloth(bot, top, kit.c1); cloth(bot + 0.72 * f, top - 0.72 * f, kit.c2); cloth(bot + 0.88 * f, top - 0.88 * f, kit.c1);
+    const img = crestSprite(team.badge), mid = edge((top + bot) / 2, 0.5), hh = Math.abs(edge(top, 0.5).y - edge(bot, 0.5).y) * 0.78;
+    if (img && img.img.complete && img.img.naturalWidth && hh > 7) { const ww = hh * (img.img.naturalWidth / img.img.naturalHeight); c.drawImage(img.img, mid.x - ww / 2, mid.y - hh / 2, ww, hh); }
+  };
+  let fk = 0;
+  for (const st of [...ends, ...sides]) {
+    const near = banners.filter((b) => b.st === st);
+    for (const [d, step, off] of [[3.4, 12, 0], [15.5, 14, 6], [26.5, 13, 3]]) for (let l = st.len[0] + 5 + off; l < st.len[1] - 5; l += step) {
+      fk++;
+      if (near.some((b) => d >= b.d0 - 1.5 && d <= b.d1 + 1.5 && l >= b.l0 - 3 && l <= b.l1 + 3)) continue;
+      poleFlag(layers[fk % 2].ctx, st, d, l, st.team < 0 ? T[fk % 2] : T[st.team], fk);
+    }
+  }
   banners.forEach((b) => b.draw());
 
   // The grass, mown in stripes, with a darker strip round the outside

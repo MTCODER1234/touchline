@@ -298,9 +298,13 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .wbman { display:flex; flex-direction:column; align-items:center; width:110px; } .wbman span { font:700 15px/18px var(--big); color:#fff; background:#14171C; border-radius:6px; padding:1px 8px; white-space:nowrap; }
 .benchbox .men { flex-wrap:wrap; }
 .whiteboard .spot { position:absolute; transform:translate(-50%,-40px); }
-.forms { flex:none; display:grid; grid-template-columns:repeat(14,1fr); gap:8px; } .forms .opt { min-height:46px; padding:0 4px; font-size:16px; letter-spacing:.5px; white-space:nowrap; }
-.tactics .forms { grid-template-columns:repeat(7,1fr); width:860px; }
-.phone .setup .forms { display:flex; overflow-x:auto; padding-bottom:6px; } .phone .setup .forms .opt { flex:none; min-width:86px; min-height:40px; }
+.formpick { position:relative; display:flex; gap:8px; align-items:stretch; flex:none; z-index:5; }
+.formpick .step { min-height:76px; padding:0 18px; font-size:34px; line-height:1; }
+.formpick .now { min-height:76px; padding:0 16px 0 10px; gap:12px; } .formpick .now span { display:flex; flex-direction:column; align-items:flex-start; font:800 30px/1 var(--big); letter-spacing:2px; } .formpick .now small { font:600 13px/16px var(--body, inherit); letter-spacing:0; opacity:.75; } .formpick .now b { font-size:18px; opacity:.7; }
+.formgrid { position:absolute; right:0; top:calc(100% + 10px); display:grid; grid-template-columns:repeat(5,auto); gap:10px; padding:16px; background:#fff; border-radius:16px; box-shadow:0 18px 40px rgba(0,0,0,.45); }
+.formgrid button { display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px; border-radius:10px; color:#10223F; font:800 18px/1 var(--big); letter-spacing:2px; }
+.formgrid button:hover { background:#EEF2F8; } .formgrid button.on { background:var(--sun); color:#10223F; } .cl .formgrid button.on { color:#fff; }
+.phone .formpick .step, .phone .formpick .now { min-height:52px; } .phone .formpick .now svg { width:60px; height:40px; } .phone .formpick .now span { font-size:22px; } .phone .formgrid { grid-template-columns:repeat(7,auto); gap:4px; padding:8px; } .phone .formgrid svg { width:60px; height:40px; }
 
 /* Fans' crest flags in the board's stands */
 .flags { position:absolute; inset:0; pointer-events:none; }
@@ -309,3 +313,8 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .sname { position:absolute; width:560px; height:24px; background:var(--c1); color:var(--c2); border-block:3px solid var(--c2); font:800 17px/18px var(--big); letter-spacing:8px; text-transform:uppercase; text-align:center; white-space:nowrap; overflow:hidden; box-shadow:0 3px 6px rgba(0,0,0,.4); }
 @keyframes wave { 0%,100% { transform:rotate(-2.5deg) translateY(0); } 50% { transform:rotate(2.5deg) translateY(-3px); } }
 .phone.pitch .flags { display:none; }
+
+.pflag { position:absolute; width:2px; height:44px; background:#DDE2E8; border-radius:1px; box-shadow:1px 2px 3px rgba(0,0,0,.4); }
+.pflag i { position:absolute; left:2px; top:0; width:32px; height:22px; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,var(--c1) 0 30%,var(--c2) 30% 40%,var(--c1) 40% 60%,var(--c2) 60% 70%,var(--c1) 70%); border-radius:0 3px 3px 0; transform-origin:0 50%; animation:flutter 1.6s ease-in-out infinite; animation-delay:inherit; box-shadow:0 2px 4px rgba(0,0,0,.35); }
+@keyframes flutter { 0%,100% { transform:skewY(-6deg) scaleX(1); } 50% { transform:skewY(6deg) scaleX(.86); } }
+.phone.pitch .pflag { display:none; }

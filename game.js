@@ -232,13 +232,14 @@ async function pickLineup(T) {
   for (;;) {
     const slots = slotsFor(T.formation), who = (id) => T.squad.find((p) => p.id === id), subs = T.squad.filter((p) => !T.line.includes(p.id)), C = 62;
     const man = (p, s) => `<button data-v="p:${p.id}" aria-pressed="${sel === p.id}" aria-label="${esc(p.name)}, ${POS[p.pos]}, rated ${p.r}" style="display:flex;flex-direction:column;align-items:center;width:100px;border-radius:10px;${sel === p.id ? 'background:rgba(255,210,63,.55)' : ''}">${fig(62, p.num, T.kit, (s ? s.role : p.pos) === 'GK')}<span style="font:700 17px/20px var(--big);color:#fff;background:#10223F;border-radius:4px;padding:0 6px;white-space:nowrap">${esc(p.name)} ${p.r}</span>${s && s.role !== p.pos ? '<span style="background:#B4231A;color:#fff;border-radius:4px;font-size:13px;font-weight:600;padding:0 5px;margin-top:2px">Down 15</span>' : ''}</button>`;
-    const v = await ask(`<div class="page setup" style="padding:32px 48px"><div class="row" style="justify-content:space-between"><div class="row">${crest(T.badge, 72)}<h1>${esc(T.name)}</h1></div></div>${formationPicker(T.formation)}
+    const v = await ask(`<div class="page setup" style="padding:32px 48px"><div class="row" style="justify-content:space-between"><div class="row">${crest(T.badge, 72)}<h1>${esc(T.name)}</h1></div>${formationPicker(T.formation)}</div>
       <div class="row lineup" style="gap:28px;align-items:stretch"><div class="half whiteboard" style="position:relative;width:960px;height:600px;flex:none">${CORNERS}${BOARD_LINES(936, 576)}
         ${slots.map((s, i) => { const c = boardSpot(s, 936, 576); return `<div class="spot" style="left:${c.x}px;top:${c.y}px">${man(who(T.line[i]), s)}</div>`; }).join('')}</div>
         <div class="sheet col grow benchbox" data-scroll="bench" style="padding:22px;min-width:0"><h2 style="font-size:34px">Bench</h2><div class="row men" style="justify-content:space-between;align-items:flex-start;gap:4px">${subs.map((p) => man(p)).join('')}</div><p class="mut">${sel ? 'Now choose who to swap him with.' : 'Select two players to swap them.'} Anyone out of position loses 15 from every stat.</p>${sel ? `<h3 style="font-size:30px;margin-top:8px">${esc(who(sel).name)}</h3><span class="mut">${POS[who(sel).pos]}</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${statHtml(statList(who(sel)))}</div>` : ''}<button class="gold" style="margin-top:auto" data-v="go">Kick off</button></div></div></div>`);
+    const nf = formPick(v, T.formation);
+    if (nf) { if (nf !== T.formation) { T.formation = nf; autoPick(T); sel = null; } continue; }
     const [k, x] = v.split(':');
     if (k === 'go') return;
-    if (k === 'f') { T.formation = x; autoPick(T); sel = null; }
     if (k === 'p') {
       if (!sel) sel = x; else {
         const a = T.line.indexOf(sel), b = T.line.indexOf(x);
@@ -282,6 +283,10 @@ function standFlags() {
   for (const x of [636, 776, 916]) out += F(1, x, 812, '', k++);
   out += F(0, 136, 26, '', k++) + F(1, 956, 26, '', k++);
   const name = (t, cx, rot) => `<div class="sname" style="left:${cx - 280}px;top:${437}px;transform:rotate(${rot}deg);--c1:${G.teams[t].kit.c1};--c2:${G.teams[t].kit.c2}">${esc(G.teams[t].name)}</div>`;
+  // Smaller club flags on poles, waved between the big ones
+  const P = (t, x, y) => `<div class="pflag" style="left:${x}px;top:${y}px;--c1:${G.teams[t].kit.c1};--c2:${G.teams[t].kit.c2};animation-delay:-${(k++ * 0.29) % 1.6}s"><i><svg data-crest="${t}" width="14" height="17" aria-hidden="true"></svg></i></div>`;
+  for (const y of [100, 236, 396, 556, 716]) out += P(0, 70, y) + P(1, 1062, y + 30);
+  for (const x of [262, 402, 556, 722, 862, 1002]) out += P(x < 600 ? 0 : 1, x, 796);
   return `<div class="flags" aria-hidden="true">${name(0, 34, -90)}${name(1, 1126, 90)}${out}</div>`;
 }
 const tone = (n) => (n >= 0.65 ? 'g' : n >= 0.35 ? 'y' : 'r');
@@ -395,25 +400,39 @@ function humanTurn() {
 // The half pitch in marker pen, drawn inside a margin so the halfway line and centre circle sit on the board
 const BOARD_LINES = (w, h) => {
   const L = w * 0.045, R = w - w * 0.03, T = h * 0.05, B = h - h * 0.05, pw = R - L, ph = B - T, X = (f) => L + f * pw, Y = (f) => T + f * ph;
-  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="position:absolute;inset:0" aria-hidden="true"><g fill="none" stroke="#14171C" stroke-width="3" stroke-linejoin="round"><rect x="${L}" y="${T}" width="${pw}" height="${ph}"/><path d="M${L} ${Y(0.2)}H${X(0.19)}V${Y(0.8)}H${L}M${L} ${Y(0.36)}H${X(0.07)}V${Y(0.64)}H${L}"/><path d="M${X(0.19)} ${Y(0.38)}A${pw * 0.1} ${pw * 0.1} 0 0 1 ${X(0.19)} ${Y(0.62)}"/><path d="M${R} ${Y(0.5) - pw * 0.11}A${pw * 0.11} ${pw * 0.11} 0 0 0 ${R} ${Y(0.5) + pw * 0.11}"/></g><circle cx="${X(0.13)}" cy="${Y(0.5)}" r="4.5" fill="#14171C"/><circle cx="${R}" cy="${Y(0.5)}" r="4.5" fill="#14171C"/><g stroke="#14171C" stroke-width="1.5" fill="none"><rect x="${L - w * 0.022}" y="${Y(0.445)}" width="${w * 0.022}" height="${ph * 0.11}"/><path d="M${L - w * 0.022} ${Y(0.445)}L${L} ${Y(0.555)}M${L} ${Y(0.445)}L${L - w * 0.022} ${Y(0.555)}"/></g></svg>`;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="position:absolute;inset:0" aria-hidden="true"><g fill="none" stroke="#14171C" stroke-width="3" stroke-linejoin="round"><rect x="${L}" y="${T}" width="${pw}" height="${ph}"/><path d="M${L} ${Y(0.2)}H${X(0.19)}V${Y(0.8)}H${L}M${L} ${Y(0.36)}H${X(0.07)}V${Y(0.64)}H${L}"/><path d="M${X(0.19)} ${Y(0.38)}A${pw * 0.1} ${pw * 0.1} 0 0 1 ${X(0.19)} ${Y(0.62)}"/><path d="M${R} ${Y(0.5) - pw * 0.11}A${pw * 0.11} ${pw * 0.11} 0 0 0 ${R} ${Y(0.5) + pw * 0.11}"/></g><circle cx="${X(0.13)}" cy="${Y(0.5)}" r="4.5" fill="#14171C"/><circle cx="${R}" cy="${Y(0.5)}" r="4.5" fill="#14171C"/>${(() => { const d = w * 0.026, g0 = Y(0.44), g1 = Y(0.56), mesh = [1, 2, 3, 4, 5].map((i) => `M${L - d} ${g0 + ((g1 - g0) * i) / 6}H${L}`).join('') + [1, 2].map((i) => `M${L - (d * i) / 3} ${g0}V${g1}`).join(''); return `<path d="M${L} ${g0}H${L - d}V${g1}H${L}" fill="rgba(20,23,28,.06)" stroke="#14171C" stroke-width="2" stroke-linejoin="round"/><path d="${mesh}" stroke="#14171C" stroke-width="1" opacity=".45"/><path d="M${L} ${g0}V${g1}" stroke="#14171C" stroke-width="6" stroke-linecap="round"/>`; })()}</svg>`;
 };
 // Where a formation slot sits on a whiteboard of that inner size: the middle of the player's shirt
 const boardSpot = (s, w, h) => ({ x: Math.round(w * 0.045 + ((s.x + 0.5) / 8.2) * (w * 0.925)), y: Math.round(h * 0.05 + ((s.y + 0.5) / 11) * (h * 0.9)) });
 // The formation buttons, small enough for all of them to fit
-const formationPicker = (on) => `<div class="forms">${Object.keys(FORMATIONS).map((k) => `<button class="opt ${on === k ? 'on' : ''}" data-v="f:${k}" aria-pressed="${on === k}">${k}</button>`).join('')}</div>`;
+// The formation chooser: arrows to step through them, and the middle button opens a grid of little diagrams of every shape
+let formsOpen = false;
+const formThumb = (k) => `<svg width="92" height="60" viewBox="0 0 92 60" aria-hidden="true"><rect x="1.5" y="1.5" width="89" height="57" rx="4" fill="#EEF1F4" stroke="#14171C" stroke-width="2"/><path d="M90.5 18A12 12 0 0 0 90.5 42" fill="none" stroke="#14171C" stroke-width="1.5"/><path d="M1.5 16H16V44H1.5" fill="none" stroke="#14171C" stroke-width="1.5"/>${slotsFor(k).map((s) => `<circle cx="${(5 + ((s.x + 0.5) / 8.2) * 84).toFixed(1)}" cy="${(3 + ((s.y + 0.5) / 11) * 54).toFixed(1)}" r="4.2" fill="${{ GK: '#F2A51E', DEF: '#10223F', MID: '#2F6BFF', ATT: '#E1261C' }[s.role]}"/>`).join('')}</svg>`;
+const formationPicker = (on) => `<div class="formpick"><button class="opt step" data-v="fs:-1" aria-label="Previous formation">‹</button><button class="opt now" data-v="fo" aria-expanded="${formsOpen}">${formThumb(on)}<span><small>Formation</small>${on}</span><b>${formsOpen ? '▴' : '▾'}</b></button><button class="opt step" data-v="fs:1" aria-label="Next formation">›</button>
+  ${formsOpen ? `<div class="formgrid">${Object.keys(FORMATIONS).map((k) => `<button class="${on === k ? 'on' : ''}" data-v="f:${k}" aria-pressed="${on === k}">${formThumb(k)}<span>${k}</span></button>`).join('')}</div>` : ''}</div>`;
+// Works out the formation after a click on the chooser, or null if the click was something else
+function formPick(v, cur) {
+  const names = Object.keys(FORMATIONS);
+  if (v === 'fo') { formsOpen = !formsOpen; return cur; }
+  if (v.startsWith('fs:')) { formsOpen = false; return names[(names.indexOf(cur) + +v.slice(3) + names.length) % names.length]; }
+  if (v.startsWith('f:')) { formsOpen = false; return v.slice(2); }
+  if (formsOpen) formsOpen = false;
+  return null;
+}
 const CORNERS = '<i class="wbc tl"></i><i class="wbc tr"></i><i class="wbc bl"></i><i class="wbc br"></i>';
 async function tactics(t) {
   const T = G.teams[t];
   let f = T.formation;
   for (;;) {
     const plan = reshape(G, t, f), W = 860, H = 500;
-    const v = await askOver(`<div class="box tactics" style="max-width:none;padding:28px 36px;gap:18px"><h2>Tactics</h2>${formationPicker(f)}
+    const v = await askOver(`<div class="box tactics" style="max-width:none;padding:28px 36px;gap:18px"><div class="row" style="justify-content:space-between;width:860px"><h2>Tactics</h2>${formationPicker(f)}</div>
       <div class="whiteboard" style="position:relative;width:${W}px;height:${H}px">${CORNERS}${BOARD_LINES(W - 24, H - 24)}${plan.map(({ p, s }) => { const c = boardSpot(s, W - 24, H - 24); return `<div class="wbman spot" style="left:${c.x}px;top:${c.y}px">${fig(52, p.num, T.kit, s.role === 'GK')}<span>${esc(p.name)}</span></div>`; }).join('')}</div>
       <p class="mut" style="margin:0">Your players move into the new shape, up or back with the ball. It uses the rest of your turn.</p>
       <div class="row"><button class="ghost" data-v="back">Back</button><button class="gold" data-v="go" ${f === T.formation ? 'disabled' : ''}>Switch to ${f}</button></div></div>`);
+    const nf = formPick(v, f);
+    if (nf) { f = nf; continue; }
     if (v === 'back') return false;
     if (v === 'go') { reshape(G, t, f, true); return true; }
-    f = v.slice(2);
   }
 }
 async function menu(back, reshaped = null) {
