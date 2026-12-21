@@ -12,6 +12,11 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
   const { request } = e;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
+  // Badges never change, so a saved one is shown at once and only fetched the first time
+  if (new URL(request.url).pathname.includes('/crests/')) {
+    e.respondWith(caches.match(request, { ignoreSearch: true }).then((hit) => hit || fetch(request).then(async (res) => { if (res.ok) (await caches.open(CACHE)).put(request, res.clone()); return res; })));
+    return;
+  }
   const fresh = fetch(request).then(async (res) => {
     if (res.ok) (await caches.open(CACHE)).put(request, res.clone());
     return res;

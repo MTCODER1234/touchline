@@ -320,9 +320,9 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .phone.pitch .pflag { display:none; }
 
 /* The flags and banners are shaded like the fans, so they sit in the stands instead of on top of them, and they always move a little */
-.sflag::after, .sname::after, .pflag i::after { content:''; position:absolute; inset:-5px 0; background:rgba(6,12,38,.34); border-radius:inherit; pointer-events:none; }
-.sname { overflow:hidden; } .sname::after { inset:0; }
-.pflag { opacity:.92; }
+.sflag::after, .sname::after, .pflag i::after { content:''; position:absolute; inset:-5px 0; background:rgba(6,12,38,.5); border-radius:inherit; pointer-events:none; }
+.sname::after { inset:-3px 0; }
+.pflag { opacity:.85; } .sflag, .sname { box-shadow:0 3px 6px rgba(0,0,0,.55); }
 @media (prefers-reduced-motion:reduce) { .sflag { animation:wave 3s ease-in-out infinite !important; } .pflag i { animation:flutter 1.6s ease-in-out infinite !important; animation-delay:inherit !important; } }
 .sname { animation:drift 5s ease-in-out infinite; } @media (prefers-reduced-motion:reduce) { .sname { animation:drift 5s ease-in-out infinite !important; } }
 @keyframes drift { 0%,100% { translate:0 0; } 50% { translate:0 -3px; } }

@@ -173,7 +173,14 @@ function clubArt(b) {
 // Real club badges, when a crests folder sits next to the game. Without it the flat crests are drawn instead
 const CREST_RATIO = {"aek-athens":0.77,"arsenal":0.85,"aston-villa":0.71,"atletico-madrid":0.8,"barcelona":0.9,"bayern-munich":0.99,"borussia-dortmund":1.06,"club-brugge":0.72,"como":0.95,"fenerbahce":1.0,"feyenoord":1.02,"galatasaray":0.73,"inter-milan":1.08,"lask":0.81,"lens":0.75,"lille":1.06,"liverpool":0.92,"manchester-city":1.0,"manchester-united":1.01,"napoli":1.0,"paris-saint-germain":1.0,"porto":0.74,"psv-eindhoven":1.08,"rb-leipzig":1.51,"real-betis":1.02,"real-madrid":0.7,"roma":0.8,"sabah":0.81,"shakhtar-donetsk":0.67,"slavia-prague":0.9,"slovan-bratislava":0.79,"sporting-cp":0.71,"vfb-stuttgart":0.89,"viking":1.65,"villarreal":0.76}; // width over height of each badge picture
 let realCrests = false;
-const crestProbe = new Image(); crestProbe.onload = () => { realCrests = true; }; crestProbe.src = 'crests/real-madrid.png';
+// Once the folder is found, every badge and the Champions League pictures are fetched straight away in the background,
+// so they are ready before any screen needs them instead of popping in late
+const crestStore = [];
+function preloadCrests() {
+  const files = [...Object.keys(CREST_RATIO), 'ucl-logo-white', 'ucl-logo-dark', 'ucl-trophy-light', 'ucl-trophy-dark'];
+  files.forEach((f, i) => setTimeout(() => { const im = new Image(); im.decoding = 'async'; im.src = `crests/${f}.png`; im.decode?.().catch(() => {}); crestStore.push(im); }, i * 15));
+}
+const crestProbe = new Image(); crestProbe.onload = () => { realCrests = true; preloadCrests(); }; crestProbe.src = 'crests/real-madrid.png';
 const crestSlug = (name) => name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 function crestInner(b) {
   if (b.img && realCrests) {
