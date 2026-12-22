@@ -96,16 +96,39 @@ const manSprite = (num, kit) => sprite(`man${num}${JSON.stringify(kit)}`, floatF
 // The match ball: your own ball pictures from the crests folder (the star ball for Champions League games), or the drawn one
 const ballFile = () => (realCrests ? (G?.cup ? 'crests/ball-cl.png' : 'crests/ball.png') : null);
 const ballSprite = () => { const f = ballFile(); return sprite('ball' + (f || ''), ballSvg(120), f); };
-// Draws the ball as a round 3D ball: the picture spins inside a circle, with light on the top left and shade round the edge
+// Draws the ball as a real sphere. Each pixel of the ball works out which point of the ball it is looking at,
+// turns that point by the ball's spin, and takes its colour from the ball picture (front half and back half),
+// then lights it from the top left. Only the ball's own few thousand pixels are worked out, so it costs very little
+const ballTex = new WeakMap(), ballCan = document.createElement('canvas'), ballCtx = ballCan.getContext('2d', { willReadFrequently: true });
+function texOf(img) {
+  let t = ballTex.get(img);
+  if (!t) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 128, 128); try { t = x.getImageData(0, 0, 128, 128).data; } catch { t = null; } ballTex.set(img, t); }
+  return t;
+}
 function drawBall3D(c, img, x, y, r, spin) {
   if (r < 0.5) return;
-  c.save(); c.translate(x, y);
-  c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.clip();
-  c.rotate(spin); c.drawImage(img, -r * 1.02, -r * 1.02, r * 2.04, r * 2.04); c.rotate(-spin);
-  const shade = c.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
-  shade.addColorStop(0, 'rgba(255,255,255,.38)'); shade.addColorStop(0.35, 'rgba(255,255,255,0)'); shade.addColorStop(0.75, 'rgba(0,0,0,.12)'); shade.addColorStop(1, 'rgba(0,0,0,.5)');
-  c.fillStyle = shade; c.fillRect(-r, -r, r * 2, r * 2);
-  c.restore();
+  const tex = texOf(img), S = Math.max(8, Math.min(96, Math.ceil(r * 2 * Math.min(2, devicePixelRatio || 1))));
+  if (!tex) { c.drawImage(img, x - r, y - r, 2 * r, 2 * r); return; }
+  if (ballCan.width !== S) { ballCan.width = ballCan.height = S; }
+  const out = ballCtx.createImageData(S, S), o = out.data, a = spin, b = spin * 0.63 + 0.4;
+  const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), half = S / 2;
+  for (let j = 0; j < S; j++) {
+    const ny = (j + 0.5 - half) / half;
+    for (let i = 0; i < S; i++) {
+      const nx = (i + 0.5 - half) / half, d = nx * nx + ny * ny;
+      if (d >= 1) continue;
+      const nz = Math.sqrt(1 - d);
+      // turn the point: round the up axis by a, then round the side axis by b
+      const x1 = nx * ca + nz * sa, z1 = -nx * sa + nz * ca, y2 = ny * cb - z1 * sb, z2 = ny * sb + z1 * cb;
+      const u = z2 >= 0 ? x1 : -x1, tx = Math.min(127, ((u * 0.9 + 1) * 64) | 0), ty = Math.min(127, ((y2 * 0.9 + 1) * 64) | 0), k = (ty * 128 + tx) * 4;
+      const light = 0.62 + 0.5 * Math.max(0, -0.45 * nx - 0.5 * ny + 0.74 * nz), shine = Math.pow(Math.max(0, -0.38 * nx - 0.45 * ny + 0.81 * nz), 24) * 120;
+      const p = (j * S + i) * 4;
+      o[p] = Math.min(255, tex[k] * light + shine); o[p + 1] = Math.min(255, tex[k + 1] * light + shine); o[p + 2] = Math.min(255, tex[k + 2] * light + shine);
+      o[p + 3] = d > 0.92 ? Math.max(0, (1 - d) / 0.08) * 255 : 255;
+    }
+  }
+  ballCtx.putImageData(out, 0, 0);
+  c.drawImage(ballCan, x - r, y - r, 2 * r, 2 * r);
 }
 const glovesSprite = (kit) => sprite(`gloves${JSON.stringify(kit)}`, gloves(kit));
 

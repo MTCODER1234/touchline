@@ -148,7 +148,7 @@ function boardArt() {
   let defs = s.slice(s.indexOf('<defs>') + 6, defsEnd); const body = s.slice(defsEnd + 7, -6);
   const [still, ...moving] = splitCrowd(defs); defs = still;
   // The rings of seats, each tier without the one inside it, so the bouncing fans stay in their own tier
-  const tiers = [...body.matchAll(/<path d="(M580\.0 \d+H-?[\d.]+[^"]*)" fill="url\(#(\w+)\)"><\/path>/g)].map((m) => [m[1], m[2]]);
+  const tiers = [...body.matchAll(/<path d="(M580(?:\.0)? \d+H-?[\d.]+[^"]*)" fill="url\(#(\w+)\)"><\/path>/g)].map((m) => [m[1], m[2]]);
   const inner = { h: 'M580 106H140Q116 106 116 130V770Q116 794 140 794H580Z', a: 'M580 106H1020Q1044 106 1044 130V770Q1044 794 1020 794H580Z' };
   const holeOf = (i) => (i + 2 < tiers.length ? tiers[i + 2][0] : inner[tiers[i][1][0]]);
   const layer = (k) => `${open.replace('style="', `class="fans f${k}" style="`)}<defs>${moving[k]}</defs>${tiers.map(([d, id], i) => `<path fill-rule="evenodd" d="${d}${holeOf(i)}" fill="url(#m${k}${id})"/>`).join('')}</svg>`;

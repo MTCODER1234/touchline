@@ -324,8 +324,8 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 @media (prefers-reduced-motion:reduce) { .sflag { animation:wave 3s steps(15) infinite !important; } .pflag i { animation:flutter 1.6s steps(8) infinite !important; animation-delay:inherit !important; } .sname { animation:drift 5s steps(25) infinite !important; } }
 
 /* Board controls on computers: no side panel, the board fills the screen */
-:root.desk #side { position:absolute; inset:0; width:auto; height:auto; padding:0; background:none; display:block; pointer-events:none; z-index:12; }
-:root.desk #side > * { pointer-events:auto; } :root.desk #side::before { display:none; }
+:root:not(.phone) #side { position:absolute; inset:0; width:auto; height:auto; padding:0; background:none; display:block; pointer-events:none; z-index:12; }
+:root:not(.phone) #side > * { pointer-events:auto; } :root:not(.phone) #side::before { display:none; }
 .pmenu { position:absolute; width:192px; padding:9px; border-radius:14px; background:color-mix(in srgb, var(--panel) 94%, transparent); color:var(--ink); box-shadow:0 12px 30px rgba(0,0,0,.5); border:1px solid rgba(255,255,255,.14); }
 .pmenu .ph { display:flex; justify-content:space-between; align-items:baseline; font:800 21px/1 var(--big); } .pmenu .ph b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .pmenu .r { color:var(--hot); }
 .pmenu .pr { font-size:12px; color:var(--mut); margin:2px 0 6px; }
@@ -334,7 +334,7 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .pmenu p { margin:8px 0 0; font-size:12px; color:var(--mut); line-height:1.3; } .pmenu .odds { display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:13px; } .pmenu .odds b { font:800 26px/1 var(--big); color:var(--hot); }
 .pmenu .gold { width:100%; min-height:38px; margin-top:6px; font-size:16px; }
 .hudturn { position:absolute; left:16px; bottom:16px; max-width:330px; padding:10px 14px; border-radius:14px; background:color-mix(in srgb, var(--panel) 94%, transparent); color:var(--ink); box-shadow:0 10px 26px rgba(0,0,0,.5); font-size:14px; }
-.hudturn .hrow { display:flex; gap:12px; align-items:center; white-space:nowrap; } .hudturn .pip { width:18px; height:8px; }
+.hudturn .hrow { display:flex; gap:14px; align-items:center; white-space:nowrap; } .hudturn .pip { width:28px; height:12px; border-radius:6px; } .hudturn b { font:800 22px/1 var(--big); letter-spacing:1px; }
 .hudturn p { margin:6px 0 0; line-height:1.3; } .hudturn .log:empty { display:none; } .hudturn .log { color:var(--mut); }
 .hudturn .hev { display:flex; gap:8px; align-items:center; margin-top:8px; font-size:13px; } .hudturn .hev svg { border:2px solid #fff; border-radius:5px; flex:none; }
 .hudbtns { position:absolute; right:16px; bottom:16px; display:flex; gap:10px; } .hudbtns button { min-height:50px; padding:0 22px; box-shadow:0 10px 26px rgba(0,0,0,.5); } .hudbtns .end { background:var(--sun); color:#10223F; } .cl .hudbtns .end { color:#fff; }
@@ -355,3 +355,5 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .page, .grass, .cl .grass, .cl .page:not(.hub):not(.endcard):not(.clear), .cup { background:transparent !important; }
 :root:not(.phone) .page::before { display:none; }
 #stage:has(> .grass) { background:transparent; }
+
+.pmenu.small { width:170px; } .pmenu.small p { margin:4px 0 6px; } .pmenu.small .chips { display:flex; flex-wrap:wrap; gap:4px; } .pmenu.small .act { flex:1 1 auto; justify-content:center; min-height:26px; font-size:13px; padding:0 8px; }

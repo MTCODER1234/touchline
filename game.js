@@ -271,7 +271,7 @@ function matchScreen() {
     <button class="corner" style="right:auto;left:16px" data-a="menu">Menu</button><div class="aside" id="side"></div>`;
   stage.prepend(...boardNodes()); // the stadium is built once and moved back in, not rebuilt
     stage.querySelector('#pitch').insertAdjacentHTML('beforebegin', standFlags());
-  fillCrests(); sync();
+  fillCrests(); sync(); fit();
   if (back && !calm.matches) dip();
 }
 // Fans' flags with the club crests, in the stands round the board: each end for its own club, both along the bottom
@@ -340,7 +340,7 @@ function sync() {
   document.getElementById('cells').innerHTML = cells.map((c) => `<button class="cell" data-c="${c.x},${c.y}" style="left:${c.x * C}px;top:${c.y * C}px" aria-label="Move to column ${c.x + 1}, row ${c.y + 1}"></button>`).join('');
   const side = document.getElementById('side');
   side.innerHTML = root.classList.contains('phone') ? panel(sel, o) : hud(sel, o);
-  if (!root.classList.contains('phone')) placeMenu(sel);
+  if (!root.classList.contains('phone')) placeMenu(sel, cells);
   root.dataset.side = t; root.classList.toggle('subbing', ui.mode === 'sub');
 }
 function panel(p, o) {
@@ -371,24 +371,39 @@ function hud(p, o) {
   let menu = '';
   if (p && !isBot()) {
     const list = (p.role === 'GK' ? [['Keeping', 'keep'], ['Passing', 'pass'], ['Pace', 'pace']] : [['Pace', 'pace'], ['Passing', 'pass'], ['Shooting', 'shoot'], ['Defending', 'def']]).map(([l, k]) => { const v = stat(G, p, k); return `<span><b style="color:${v > p[k] ? '#3BD16F' : v < p[k] ? 'var(--hot)' : 'inherit'}">${v}</b>${l}</span>`; }).join('');
-    const has = p === o, out = isOut(G, p), act = (mode, label, hint, ok) => `<button class="act ${ui.mode === mode ? 'on' : ''}" data-a="${mode}" aria-pressed="${ui.mode === mode}" ${ok && n > 0 ? '' : 'disabled'}>${label}<small>${hint}</small></button>`;
+    const act = (mode, label, hint, ok) => `<button class="act ${ui.mode === mode ? 'on' : ''}" data-a="${mode}" aria-pressed="${ui.mode === mode}" ${ok && n > 0 ? '' : 'disabled'}>${label}<small>${hint}</small></button>`;
     let extra = '';
     if (ui.mode === 'shoot') extra = `<div class="odds"><span>${isFree(G, p) ? 'Over the wall' : 'Shot on goal'}</span><b>${pct(shotOdds(G, p, me()))}</b></div><button class="gold" data-a="fire">Take the shot</button>`;
     if (ui.mode === 'pass') extra = '<p>Choose a teammate.</p>';
     if (ui.mode === 'lob') extra = `<p>Choose a teammate at least ${LOB_MIN} squares away.</p>`;
     if (ui.mode === 'sub') extra = '<p>Choose who comes on from your dugout.</p>';
-    menu = `<div class="pmenu" id="pmenu"><div class="ph"><b>${esc(p.name)}</b><b class="r">${p.r}</b></div><div class="pr">${POS[p.role]}${p.role !== p.pos ? ', out of position' : ''}</div><div class="ps">${list}</div>
+    const has = p === o, out = isOut(G, p);
+    if (ui.mode === 'pass' || ui.mode === 'lob') menu = `<div class="pmenu small" id="pmenu"><div class="ph"><b>${esc(p.name)}</b><b class="r">${p.r}</b></div><p>${ui.mode === 'pass' ? 'Pass: choose a teammate.' : `Long ball: choose a teammate at least ${LOB_MIN} squares away.`}</p><div class="chips">${[['move', 'Move', m.mustPass !== me() && !p.moved && !out && !isHeld(G, p)], ['pass', 'Pass', has && !out], ['lob', 'Long ball', has && !out], ['shoot', isFree(G, p) ? 'Free kick' : 'Shoot', has && !out && p.role !== 'GK']].filter(([k, , ok]) => ok && k !== ui.mode).map(([k, l]) => `<button class="act" data-a="${k}">${l}</button>`).join('')}<button class="act" data-a="cancel">Back</button></div></div>`;
+    else menu = `<div class="pmenu" id="pmenu"><div class="ph"><b>${esc(p.name)}</b><b class="r">${p.r}</b></div><div class="pr">${POS[p.role]}${p.role !== p.pos ? ', out of position' : ''}</div><div class="ps">${list}</div>
       <div class="pa">${out ? '<p>He is out for this turn.</p>' : ''}${act('move', 'Move', m.mustPass === me() ? 'Pass it first' : p.moved ? 'No runs left' : isHeld(G, p) ? 'Marked' : `${speed(G, p)} squares, ${RUNS - (p.runs || 0)} left`, m.mustPass !== me() && !p.moved && !out && !isHeld(G, p))}${has ? act('pass', 'Pass', 'Along the ground', !out) + act('lob', 'Long ball', 'Over the top', !out) + act('shoot', isFree(G, p) ? 'Free kick' : 'Shoot', `${goalDist(p, me())} squares out`, !out && p.role !== 'GK') : act('tackle', 'Tackle', p.tackled ? 'Tried' : '', canTackle(G, p))}${act('sub', 'Sub', `${m.subs[me()]} left`, m.subs[me()] > 0 && bench(G, me()).length && p.role !== 'GK')}</div>${extra}</div>`;
   }
   const evHtml = ev ? `<div class="hev"><svg width="46" height="34" viewBox="30 0 240 178" aria-hidden="true">${ART.events[ev.kind]}</svg><span><b>${EVENTS[ev.kind][0]}</b> ${ev.kind === 'var' ? 'until the next goal' : ev.until === m.turn ? 'this turn' : `${ev.until - m.turn + 1} turns left`}</span></div>` : '';
-  return `${menu}<div class="hudturn"><div class="hrow"><span class="row" style="gap:5px" role="img" aria-label="${n} actions left">${pips}</span><span>${n} action${n === 1 ? '' : 's'} left, turn ${m.turn} of ${m.length || TURNS}</span></div>${who ? `<p>${who}</p>` : ''}<p class="log" aria-live="polite">${esc(note)}</p>${evHtml}</div>${isBot() ? '' : '<div class="hudbtns"><button class="ghost" data-a="tactics">Tactics</button><button class="ghost end" data-a="end">End turn</button></div>'}`;
+  return `${menu}<div class="hudturn"><div class="hrow"><span class="row" style="gap:6px" role="img" aria-label="${n} actions left">${pips}</span><b>${n} ACTION${n === 1 ? '' : 'S'}</b></div><p class="log" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">${esc(note)}</p></div>${isBot() ? '' : '<div class="hudbtns"><button class="ghost" data-a="tactics">Tactics</button><button class="ghost end" data-a="end">End turn</button></div>'}`;
 }
-// Puts the player's menu beside him, on whichever side has more room, kept inside the pitch
-function placeMenu(p) {
+// Puts the player's menu beside him, wherever it hides the fewest players and the fewest squares he could move to
+function placeMenu(p, cells = []) {
   const el = document.getElementById('pmenu'); if (!el || !p) return;
-  const right = p.x < 9, h = el.offsetHeight, x = PX + p.x * C + (right ? C + 14 : -14 - el.offsetWidth);
-  const y = Math.max(PY - 20, Math.min(PY + 528 - h + 20, PY + p.y * C - 30));
-  el.style.left = `calc(var(--ox) + ${x}px)`; el.style.top = `calc(var(--oy) + ${y}px)`; el.classList.toggle('flip', !right);
+  const w = el.offsetWidth, h = el.offsetHeight, px = PX + p.x * C, py = PY + p.y * C;
+  const boxes = all(G).filter((q) => q.on && q !== p).map((q) => [PX + q.x * C - 6, PY + q.y * C - 22, C + 12, C + 34, teamOf(G, q) === me() ? 4 : 2]);
+  cells.forEach((q) => boxes.push([PX + q.x * C, PY + q.y * C, C, C, 1]));
+  const hit = (x, y) => boxes.reduce((s, [bx, by, bw, bh, k]) => s + (bx < x + w && bx + bw > x && by < y + h && by + bh > y ? k : 0), 0);
+  const tries = [];
+  for (let dy = -h + C; dy <= 0; dy += C / 2) { tries.push([px + C + 14, py + dy]); tries.push([px - 14 - w, py + dy]); }
+  for (let dx = -w + C; dx <= 0; dx += C / 2) { tries.push([px + dx, py - h - 12]); tries.push([px + dx, py + C + 26]); }
+  let best = null;
+  for (const [x0, y0] of tries) {
+    const x = Math.max(PX - 150, Math.min(PX + 816 + 150 - w, x0)), y = Math.max(PY - 40, Math.min(PY + 528 + 60 - h, y0));
+    if (x < px + C && x + w > px && y < py + C && y + h > py) continue; // never on top of the player himself
+    const score = hit(x, y) * 1000 + Math.hypot(x + w / 2 - px - C / 2, y + h / 2 - py - C / 2);
+    if (!best || score < best[0]) best = [score, x, y];
+  }
+  if (!best) best = [0, px + C + 14, py - 30];
+  el.style.left = `calc(var(--ox) + ${best[1]}px)`; el.style.top = `calc(var(--oy) + ${best[2]}px)`;
 }
 
 /* ---------- a player's turn ---------- */
@@ -436,7 +451,7 @@ function humanTurn() {
       if (m.actions <= 0) return;
       if (a === 'fire') { ui.mode = null; return leave(sel); }
       if (a === 'tackle') { const r = doTackle(G, sel); return after(r); }
-      if (a) { ui.mode = a; return sync(); }
+      if (a) { ui.mode = a === 'cancel' ? null : a; return sync(); }
       if (c && sel) { const [x, y] = c.split(',').map(Number); doMove(G, sel, x, y); note = ''; return after(); }
       if (b) {
         const on = bench(G, t).find((q) => q.id === b);
@@ -447,6 +462,7 @@ function humanTurn() {
       if (pid) {
         const p = byId(G, pid);
         if (teamOf(G, p) === t) {
+          if (p === sel) { ui = { sel: null, mode: null }; return sync(); }
           if (ui.mode === 'pass' && sel === o && p !== sel) return after(doPass(G, sel, p));
           if (ui.mode === 'lob' && sel === o && p !== sel && dist(p, sel) >= LOB_MIN) { lift(); return after(doPass(G, sel, p, true)); }
           select(p); return sync();
