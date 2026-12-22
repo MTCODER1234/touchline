@@ -192,14 +192,19 @@ function canTackle(G, p) {
 }
 
 /* ---------- actions ---------- */
-function doMove(G, p, x, y) { if (isFree(G, p)) G.match.free = null; p.x = x; p.y = y; p.runs = (p.runs || 0) + 1; p.moved = p.runs >= RUNS; G.match.actions--; }
+// Match stats, kept for both teams as the game is played
+function tally(G, t, k, n = 1) { const m = G.match; if (!m) return; m.st = m.st || [{}, {}]; m.st[t][k] = (m.st[t][k] || 0) + n; }
+// Each action counts towards possession for the side that has the ball at that moment
+const tick = (G) => { const o = byId(G, G.match.owner); if (o) tally(G, teamOf(G, o), 'own'); };
+function doMove(G, p, x, y) { tick(G); if (isFree(G, p)) G.match.free = null; p.x = x; p.y = y; p.runs = (p.runs || 0) + 1; p.moved = p.runs >= RUNS; G.match.actions--; }
 function doPass(G, p, to, lob) {
   const m = G.match, t = teamOf(G, p), odds = lob ? lobOdds(G, p, to) : passBase(G, p, dist(p, to)) * marking(G, to, t);
+  tick(G); tally(G, t, 'tried');
   m.actions--; m.free = null; m.corner = false; m.mustPass = null;
   for (const foe of lob ? [] : inTheWay(G, p, to, t)) {
-    if (Math.random() >= duel(stat(G, p, 'pass'), stat(G, foe, 'def') - 10)) { m.owner = foe.id; return { ok: false, text: `${foe.name} cuts out the pass to ${to.name}` }; }
+    if (Math.random() >= duel(stat(G, p, 'pass'), stat(G, foe, 'def') - 10)) { m.owner = foe.id; tally(G, 1 - t, 'inter'); return { ok: false, text: `${foe.name} cuts out the pass to ${to.name}` }; }
   }
-  if (Math.random() < odds) { m.owner = to.id; return { ok: true, text: `${p.name} ${lob ? 'picks out' : 'finds'} ${to.name}` }; }
+  if (Math.random() < odds) { m.owner = to.id; tally(G, t, 'passes'); return { ok: true, text: `${p.name} ${lob ? 'picks out' : 'finds'} ${to.name}` }; }
   // A bad pass drops near the target and the closest player gets there first
   const spots = [];
   for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) {
@@ -213,11 +218,13 @@ function doPass(G, p, to, lob) {
   return { ok: teamOf(G, near) === t, text: `${p.name} misses ${to.name}. ${near.name} gets to it first` };
 }
 function doTackle(G, p) {
-  const m = G.match, foe = byId(G, m.owner), win = Math.random() < tackleOdds(G, p, foe);
+  const m = G.match, foe = byId(G, m.owner), win = Math.random() < tackleOdds(G, p, foe), t = teamOf(G, p);
+  tick(G); tally(G, t, 'tackles');
   m.actions--; p.tackled = true;
-  if (win) m.owner = p.id;
+  if (win) { m.owner = p.id; tally(G, t, 'won'); }
   else if (Math.random() < foulOdds(G, p)) {
     const pen = inBox(foe, teamOf(G, foe));
+    tally(G, t, 'fouls'); if (pen) tally(G, 1 - t, 'pens');
     if (!pen) freeKick(G, foe);
     m.actions = 0;
     return { ok: false, foul: pen ? 'pen' : 'free', foe: foe.id, text: `${p.name} brings down ${foe.name}. ${pen ? 'Penalty!' : 'Free kick'}` };
@@ -253,11 +260,13 @@ function freeSpot(G, c, ok = () => true) {
 // Everyone on the other side stands two squares off the ball
 function freeKick(G, p) {
   const m = G.match;
+  tally(G, teamOf(G, p), 'fks');
   onPitch(G, 1 - teamOf(G, p)).filter((q) => q.role !== 'GK' && dist(q, p) < 2).forEach((q) => Object.assign(q, freeSpot(G, q, (c) => dist(c, p) >= 2)));
   m.owner = p.id; m.free = p.id; m.mustPass = teamOf(G, p);
 }
 // The best passer goes to the flag, the best shooters go in the box and the defenders pick them up
 function cornerKick(G, t) {
+  tally(G, t, 'corners');
   const m = G.match, flip = (c) => (t ? { x: 16 - c.x, y: c.y } : c), y = Math.random() < 0.5 ? 0 : 10;
   const field = (side, key) => onPitch(G, side).filter((p) => p.role !== 'GK' && !isOut(G, p)).sort((a, b) => stat(G, b, key) - stat(G, a, key));
   const taker = field(t, 'pass')[0], runners = field(t, 'shoot').filter((p) => p !== taker).slice(0, 4), markers = field(1 - t, 'def').slice(0, 5);
@@ -280,8 +289,11 @@ function doSub(G, off, on, free) {
 }
 const bench = (G, t) => G.teams[t].squad.filter((p) => !p.on && !p.gone);
 // result is goal, saved, corner, wide, post or block. Returns true when the match needs a kick off
-function finishShot(G, p, result, blocker) {
+function finishShot(G, p, result, blocker, kind) {
   const m = G.match, t = teamOf(G, p);
+  tick(G); tally(G, t, 'shots'); tally(G, t, 'xg', kind === 'pen' ? 0.76 : shotOdds(G, p, t));
+  if (['goal', 'saved', 'corner'].includes(result)) tally(G, t, 'target');
+  if (result === 'saved' || result === 'corner') tally(G, 1 - t, 'saves');
   m.actions = 0; m.free = null; m.corner = false; m.mustPass = null;
   if (result === 'block' && Math.random() < 0.4) result = 'corner';
   if (result === 'corner' && m.side === t && (m.corners || 0) < 2) { cornerKick(G, t); return false; }

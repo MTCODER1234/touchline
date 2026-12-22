@@ -608,7 +608,7 @@ async function matchShot(p) {
   // You can't be offside from a direct free kick, so only goals from open play are checked
   if (result === 'goal' && m.varCheck && open) {
     m.varCheck = false; ruledOut = !(await varReview(p, t));
-    if (ruledOut) result = 'saved';
+    if (ruledOut) { result = 'saved'; tally(G, t, 'offsides'); }
   }
   const kick = finishShot(G, p, result, blocker), corner = !kick && m.actions > 0;
   note = { goal: `${p.name} scores!`, saved: `${keeperOf(G, 1 - t).name} saves it`, corner: corner ? 'Corner. Swing it in with a long ball' : `${keeperOf(G, 1 - t).name} tips it away`, wide: `${p.name} misses the target`, post: `${p.name} hits the post`, block: `${p.name} is blocked` }[result];
@@ -624,7 +624,7 @@ async function penalty(t) {
   ui = { sel: null, mode: null }; sync();
   await toast('Penalty!', `${p.name} steps up for ${T.name}`, 1700);
   const { result } = await playShot(p, t, { pen: true, title: T.bot ? 'Save the penalty' : 'Penalty' }), scored = result === 'goal';
-  finishShot(G, p, scored ? 'goal' : 'saved');
+  finishShot(G, p, scored ? 'goal' : 'saved', null, 'pen');
   note = scored ? `${p.name} scores the penalty` : `${p.name} misses the penalty`;
   matchScreen(); save();
   if (scored) await toast(`${m.score[0]}  :  ${m.score[1]}`, `${p.name} scores for ${T.name}, ${m.scorers[m.scorers.length - 1].min}’`, 1800);
@@ -728,14 +728,25 @@ async function shootout() {
   await board(`${esc(G.teams[n(0) > n(1) ? 0 : 1].name)} win on penalties`, 'Continue');
   G.stage = 'result';
 }
+// The match stats as rows: home number, what it is, away number, with a bar on the side that did more
+function statsTable(m) {
+  const s = m.st || [{}, {}], v = (t, k) => s[t][k] || 0, own = v(0, 'own') + v(1, 'own') || 1;
+  const rows = [['Possession %', (t) => Math.round((v(t, 'own') / own) * 100)], ['Shots', (t) => v(t, 'shots')], ['Shots on target', (t) => v(t, 'target')], ['Expected goals', (t) => v(t, 'xg').toFixed(1)], ['Passes', (t) => v(t, 'passes')], ['Pass accuracy %', (t) => (v(t, 'tried') ? Math.round((v(t, 'passes') / v(t, 'tried')) * 100) : 0)], ['Tackles', (t) => v(t, 'tackles')], ['Tackles won', (t) => v(t, 'won')], ['Interceptions', (t) => v(t, 'inter')], ['Saves', (t) => v(t, 'saves')], ['Fouls committed', (t) => v(t, 'fouls')], ['Offsides', (t) => v(t, 'offsides')], ['Corners', (t) => v(t, 'corners')], ['Free kicks', (t) => v(t, 'fks')], ['Penalty kicks', (t) => v(t, 'pens')]];
+  return `<div class="mstats">${rows.map(([label, f]) => { const a = f(0), b = f(1), more = +a > +b ? 0 : +b > +a ? 1 : -1; return `<div class="srow"><span class="${more === 0 ? 'lead l' : ''}">${a}</span><b>${label}</b><span class="${more === 1 ? 'lead r' : ''}">${b}</span></div>`; }).join('')}</div>`;
+}
 async function result() {
   const m = G.match, pens = G.pens && G.pens.kicks.map((k) => k.filter(Boolean).length), s = pens || m.score, w = s[0] > s[1] ? 0 : 1, W = G.teams[w];
   store(SAVE, null);
   cheer();
   const goals = (t) => m.scorers.filter((g) => g.t === t).map((g) => `${esc(g.name)} ${g.min ? g.min + '’' : ''}`).join('<br>') || 'No goals';
-  const v = await ask(`<div class="cheer" style="inset:0">${ART.eventbg}</div><div class="page clear final" style="align-items:center;color:#fff"><div></div><div class="row" style="gap:40px">${crest(W.badge, 240)}${fig(260, 10, W.kit)}</div><h1 style="font-size:88px;text-align:center">${G.duo ? esc(W.name) + ' win' : W.bot ? `${esc(W.name)} win this time` : 'You win!'}</h1>
+  let v;
+  for (;;) {
+  v = await ask(`<div class="cheer" style="inset:0">${ART.eventbg}</div><div class="page clear final" style="align-items:center;color:#fff"><div></div><div class="row" style="gap:40px">${crest(W.badge, 240)}${fig(260, 10, W.kit)}</div><h1 style="font-size:88px;text-align:center">${G.duo ? esc(W.name) + ' win' : W.bot ? `${esc(W.name)} win this time` : 'You win!'}</h1>
     <div class="row" style="gap:60px;align-items:flex-start;font-size:19px"><div style="width:320px;text-align:right">${goals(0)}</div><div class="big" style="font-size:84px;text-align:center">${m.score[0]} : ${m.score[1]}${pens ? `<div style="font:500 18px Saira">${pens[0]} : ${pens[1]} on penalties</div>` : ''}</div><div style="width:320px">${goals(1)}</div></div>
-    <div class="row"><button class="gold" data-v="again">Rematch, same squads</button><button class="gold" data-v="draft">New draft</button><button class="ghost" data-v="menu">Main menu</button></div></div>`);
+    <div class="row"><button class="ghost" data-v="stats">Match stats</button><button class="gold" data-v="again">Rematch, same squads</button><button class="gold" data-v="draft">New draft</button><button class="ghost" data-v="menu">Main menu</button></div></div>`);
+  if (v !== 'stats') break;
+  await askOver(`<div class="box statsbox"><h2>Match stats</h2><div class="row" style="justify-content:space-between;width:100%">${crest(G.teams[0].badge, 54)}<b>${esc(G.teams[0].name)}</b><span class="big">${m.score[0]} : ${m.score[1]}</span><b>${esc(G.teams[1].name)}</b>${crest(G.teams[1].badge, 54)}</div>${statsTable(m)}<button class="gold" data-v="ok">Close</button></div>`);
+  }
   if (v === 'menu') return startScreen();
   if (v === 'draft') { const looks = G.teams.map(({ name, badge, kit, bot }) => ({ name, badge, kit, bot })); prefs.mode = G.duo ? 'duo' : 'solo'; newGame(looks); return run(); }
   G.pens = null; G.teams.forEach((T) => { T.squad = T.squad.filter((p) => !p.temp); bestFormation(T); });

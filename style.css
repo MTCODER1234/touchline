@@ -401,3 +401,12 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 @keyframes bandy { from { transform:translateY(-2.5%); } to { transform:translateY(2.5%); } }
 @keyframes bandr { from { rotate:-1.6deg; } to { rotate:1.6deg; } }
 #bgfx .glow { animation-duration:10s !important; } #bgfx .glow.two { animation-duration:13s !important; } #bgfx .floor { animation-duration:11s !important; }
+
+/* Match stats table */
+.mstats { width:640px; max-width:100%; display:flex; flex-direction:column; background:rgba(6,8,40,.55); border-radius:14px; padding:6px 0; backdrop-filter:blur(6px); }
+.mstats .srow { display:grid; grid-template-columns:90px 1fr 90px; align-items:center; height:25px; padding:0 18px; font-size:15px; color:#fff; border-top:1px solid rgba(255,255,255,.08); }
+.mstats .srow:first-child { border-top:0; } .mstats b { text-align:center; font-weight:600; } .mstats span { font:700 17px/1 Saira, sans-serif; } .mstats span:last-child { text-align:right; }
+.mstats .lead.l { border-left:4px solid #C6FF3D; padding-left:8px; } .mstats .lead.r { border-right:4px solid #3FA2FF; padding-right:8px; }
+.endcard { gap:18px !important; } .endcard .score { font-size:96px !important; } .endcard .row svg, .endcard .row img { max-height:150px; width:auto; }
+.statsbox { gap:14px; } .statsbox .mstats { background:rgba(255,255,255,.06); } .statsbox .mstats .srow { color:var(--ink); }
+.phone .mstats .srow { height:19px; font-size:12px; } .phone .mstats span { font-size:13px; } .phone .endcard .score { font-size:56px !important; } .phone .endcard .row svg, .phone .endcard .row img { max-height:80px; }
