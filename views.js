@@ -213,7 +213,7 @@ document.body.insertAdjacentHTML('afterbegin', '<div id="bgfx" aria-hidden="true
   const box = document.getElementById('bgfx');
   // each bundle follows a path with one bend (as parts of the screen), and is drawn as stripes: colour, gap, colour, gap...
   const PATHS = [[[-0.08, 0.46], [0.15, 0.57], [0.19, 1.12]], [[0.8, -0.12], [0.77, 0.19], [1.08, 0.74]], [[0.45, 1.12], [0.55, 0.79], [1.08, 0.96]]];
-  const HUES = [225, 195, 160, 85, 350, 320, 280, 205];
+  const HUES = [285, 228, 300, 265, 210, 290, 250, 310]; // blues and purples only, purple leading
   const build = () => {
     box.querySelectorAll('canvas').forEach((c) => c.remove());
     const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1), base = Math.min(W, H) * 0.16, n = HUES.length * 2;
@@ -229,7 +229,7 @@ document.body.insertAdjacentHTML('afterbegin', '<div id="bgfx" aria-hidden="true
       for (let k = 0; k <= n; k++) {
         const w = base * (1 - k / (n + 1));
         if (k % 2) { c.globalCompositeOperation = 'destination-out'; c.strokeStyle = '#000'; c.shadowBlur = 0; }
-        else { c.globalCompositeOperation = 'source-over'; const h = HUES[(k / 2 + b * 3) % HUES.length]; c.strokeStyle = c.shadowColor = `hsl(${h} 100% ${h > 60 && h < 120 ? 62 : 58}%)`; c.shadowBlur = 10; }
+        else { c.globalCompositeOperation = 'source-over'; const h = HUES[(k / 2 + b * 3) % HUES.length]; c.strokeStyle = c.shadowColor = `hsl(${h} ${h > 280 ? 80 : 90}% ${h < 215 ? 64 : 62}%)`; c.shadowBlur = 10; }
         c.lineWidth = w; line(); c.stroke();
       }
       c.shadowBlur = 0; c.globalCompositeOperation = 'destination-out'; c.lineWidth = base * (1 - n / (n + 1)) + 1; line(); c.stroke();
