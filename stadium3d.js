@@ -216,15 +216,20 @@ function buildStadium(cam, box, { night, home, away, teams = null, cl = false })
     const hh = Math.abs(cam.project(st.pt(d, y0, l + w / 2)).y - cam.project(st.pt(d, y1, l + w / 2)).y) * 0.68, ww = Math.min(hh * (img.img.naturalWidth / img.img.naturalHeight), Math.abs(cam.project(st.pt(d, y0, l)).x - cam.project(st.pt(d, y0, l + w)).x) * 0.8);
     if (hh > 2) ctx.drawImage(img.img, q.x - ww / 2, q.y - hh / 2, ww, hh);
   } });
+  // The same shuffle every time for this pair of teams: flags nudged off their even spacing, a few left out, none touching
+  let seed = [...(T[0].name || '') + (T[1].name || '')].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 11);
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296, jig = (d, l, w, team, gap) => { if (rnd() > 0.16) flag(st0, d + (rnd() - 0.5) * 1.4, l + (rnd() - 0.5) * gap, w, team); };
+  let st0;
   ends.forEach((st) => {
-    const team = T[st.team];
-    for (const l of [-66, -52, -38, 28, 42, 56]) flag(st, 5.5, l, 9, team);
-    for (const l of [-60, -42, -24, 14, 32, 50]) flag(st, 25, l, 10, team);
-    flag(st, 15, -30, 9, team); flag(st, 15, 20, 9, team);
+    st0 = st; const team = T[st.team];
+    for (const l of [-66, -52, -38, 28, 42, 56]) jig(5.5, l, 9, team, 4);
+    for (const l of [-60, -42, -24, 14, 32, 50]) jig(25, l, 10, team, 7);
+    jig(15, -30, 9, team, 6); jig(15, 20, 9, team, 6);
   });
   sides.forEach((st, si) => {
-    for (let i = 0; i < 7; i++) flag(st, 5.5, -108 + i * 16, 8, T[(i + si + 1) % 2]);
-    for (let i = 0; i < 6; i++) flag(st, 25, -104 + i * 19, 9, T[(i + si) % 2]);
+    st0 = st;
+    for (let i = 0; i < 7; i++) jig(5.5, -108 + i * 16, 8, T[(i + si + 1) % 2], 7);
+    for (let i = 0; i < 6; i++) jig(25, -104 + i * 19, 9, T[(i + si) % 2], 9);
   });
 
   // Fans: a body and a head each, in rows up every tier. Two in five sit still, the rest bounce. Each end is mostly its own club's colours
@@ -274,8 +279,9 @@ function buildStadium(cam, box, { night, home, away, teams = null, cl = false })
     const near = banners.filter((b) => b.st === st);
     for (const [d, step, off] of [[3.4, 12, 0], [15.5, 14, 6], [26.5, 13, 3]]) for (let l = st.len[0] + 5 + off; l < st.len[1] - 5; l += step) {
       fk++;
-      if (near.some((b) => d >= b.d0 - 1.5 && d <= b.d1 + 1.5 && l >= b.l0 - 3 && l <= b.l1 + 3)) continue;
-      poleFlag(layers[fk % 2].ctx, st, d, l, st.team < 0 ? T[fk % 2] : T[st.team], fk);
+      const ll = l + (rnd() - 0.5) * 5;
+      if (rnd() < 0.18 || near.some((b) => d >= b.d0 - 1.5 && d <= b.d1 + 1.5 && ll >= b.l0 - 3 && ll <= b.l1 + 3)) continue;
+      poleFlag(layers[fk % 2].ctx, st, d, ll, st.team < 0 ? T[fk % 2] : T[st.team], fk);
     }
   }
   // The long name banners at the very front stay still; every other banner and flag bobs with one of the two groups of fans

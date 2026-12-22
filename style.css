@@ -340,3 +340,18 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .hudbtns { position:absolute; right:16px; bottom:16px; display:flex; gap:10px; } .hudbtns button { min-height:50px; padding:0 22px; box-shadow:0 10px 26px rgba(0,0,0,.5); } .hudbtns .end { background:var(--sun); color:#10223F; } .cl .hudbtns .end { color:#fff; }
 
 
+
+/* The moving background behind every page */
+#bgfx { position:fixed; inset:0; overflow:hidden; background:linear-gradient(160deg,#071044 0%,#050B33 45%,#040824 100%); pointer-events:none; }
+#bgfx .glow { position:absolute; left:-20%; top:-20%; width:90%; height:90%; border-radius:50%; background:radial-gradient(circle, rgba(70,150,255,.55), rgba(40,60,255,.18) 45%, transparent 70%); animation:bgdrift 16s ease-in-out infinite alternate; will-change:transform; }
+#bgfx .glow.two { left:30%; top:45%; width:80%; height:80%; background:radial-gradient(circle, rgba(230,50,255,.45), rgba(120,40,255,.15) 45%, transparent 70%); animation-duration:21s; animation-direction:alternate-reverse; }
+#bgfx .arcs { position:absolute; left:-25vmax; top:50%; width:110vmax; height:110vmax; translate:0 -50%; animation:bgspin 120s linear infinite; will-change:transform; }
+#bgfx .arcs.two { left:auto; right:-35vmax; width:90vmax; height:90vmax; animation-duration:160s; animation-direction:reverse; opacity:.8; }
+@keyframes bgdrift { from { transform:translate(0,0) scale(1); } to { transform:translate(12%,10%) scale(1.15); } }
+@keyframes bgspin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { #bgfx .glow { animation:bgdrift 16s ease-in-out infinite alternate !important; } #bgfx .glow.two { animation:bgdrift 21s ease-in-out infinite alternate-reverse !important; } #bgfx .arcs { animation:bgspin 120s linear infinite !important; } #bgfx .arcs.two { animation:bgspin 160s linear infinite reverse !important; } }
+#stage:has(> .page), #stage:has(> .cupback) { background:transparent; }
+.cupback { display:none; } .walkout .cupback { display:block; }
+.page, .grass, .cl .grass, .cl .page:not(.hub):not(.endcard):not(.clear), .cup { background:transparent !important; }
+:root:not(.phone) .page::before { display:none; }
+#stage:has(> .grass) { background:transparent; }
