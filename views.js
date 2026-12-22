@@ -206,66 +206,38 @@ function clubArt(b) {
 }
 // Real club badges, when a crests folder sits next to the game. Without it the flat crests are drawn instead
 const CREST_RATIO = {"aek-athens":0.77,"arsenal":0.85,"aston-villa":0.71,"atletico-madrid":0.8,"barcelona":0.9,"bayern-munich":0.99,"borussia-dortmund":1.06,"club-brugge":0.72,"como":0.95,"fenerbahce":1.0,"feyenoord":1.02,"galatasaray":0.73,"inter-milan":1.08,"lask":0.81,"lens":0.75,"lille":1.06,"liverpool":0.92,"manchester-city":1.0,"manchester-united":1.01,"napoli":1.0,"paris-saint-germain":1.0,"porto":0.74,"psv-eindhoven":1.08,"rb-leipzig":1.51,"real-betis":1.02,"real-madrid":0.7,"roma":0.8,"sabah":0.81,"shakhtar-donetsk":0.67,"slavia-prague":0.9,"slovan-bratislava":0.79,"sporting-cp":0.71,"vfb-stuttgart":0.89,"viking":1.65,"villarreal":0.76}; // width over height of each badge picture
-// The moving background behind every page: a big football drawn from glowing lines, turning slowly in real 3D,
-// with purple and pink light drifting behind it. It is drawn fresh at the screen's own sharpness, so it never looks blurry
-document.body.insertAdjacentHTML('afterbegin', '<div id="bgfx" aria-hidden="true"><i class="glow"></i><i class="glow two"></i><canvas id="bgball"></canvas><i class="floor"></i></div>');
-(function bgBall() {
-  // The corners of a football's panels (a truncated icosahedron) and the seams between them
-  const f = (1 + Math.sqrt(5)) / 2, P = [], E = [];
-  const cyc = (a, b, c) => [[a, b, c], [b, c, a], [c, a, b]];
-  const signs = (v) => { let out = [[]]; for (const x of v) out = out.flatMap((o) => (x ? [[...o, x], [...o, -x]] : [[...o, 0]])); return out; };
-  for (const base of [[0, 1, 3 * f], [1, 2 + f, 2 * f], [f, 2, f * f * f]]) for (const p of cyc(...base)) for (const q of signs(p)) if (!P.some((r) => r.every((x, i) => Math.abs(x - q[i]) < 1e-6))) P.push(q);
-  const R0 = Math.hypot(...P[0]);
-  for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) if (Math.abs(Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1], P[i][2] - P[j][2]) - 2) < 1e-6) E.push([i, j]);
-  // each seam is bent onto the ball's surface so the ball looks round, not faceted
-  const seams = E.map(([i, j]) => Array.from({ length: 7 }, (_, k) => { const t = k / 6, v = P[i].map((x, d) => x + (P[j][d] - x) * t), l = Math.hypot(...v); return v.map((x) => x / l); }));
-  const cv = document.getElementById('bgball'), ctx = cv.getContext('2d');
-  const stars = Array.from({ length: 48 }, (_, i) => ({ a: i * 2.39, v: 0.05 + (i % 5) * 0.018, d: 1.12 + ((i * 37) % 40) / 100, tilt: 0.3 + ((i * 53) % 100) / 70, spin: ((i * 71) % 100) / 16, size: 5 + (i % 4) * 2.4, tw: 1.5 + (i % 7) * 0.4, rot: (i % 2 ? 1 : -1) * 0.3, col: ['#FFFFFF', '#9FE6FF', '#E7A8FF', '#FF8BF2'][i % 4] }));
-  let W = 0, H = 0, dpr = 1, last = 0, cost = 0; // cost: how long a frame takes here, so slower computers get a lighter ball
-  const size = () => { dpr = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; };
-  addEventListener('resize', size); size();
-  const draw = (now) => {
-    requestAnimationFrame(draw);
-    if (now - last < (cost > 6 ? 66 : 40)) return; // 25 frames a second is plenty for something this slow (15 on a slow computer)
-    last = now;
-    if (document.hidden || (stage.querySelector('#pitch, #fp') && !stage.querySelector('.walkout'))) return; // nothing to draw behind the board or a shot
-    const t0 = performance.now(), t = now / 1000, yaw = t * 0.12, tilt = 0.35 + Math.sin(t * 0.07) * 0.15, cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt);
-    const r = Math.min(W * 0.36, H * 0.56), ox = W * 0.3 + Math.sin(t * 0.05) * W * 0.03, oy = H * 0.52 + Math.cos(t * 0.06) * H * 0.03;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-    // the seams pulse: the cyan to magenta sweep slides slowly back and forth across the ball
-    const pulse = (Math.sin(t * 0.6) + 1) / 2, sw = r * (0.6 + pulse * 0.8);
-    const g = ctx.createLinearGradient(ox - sw, oy - sw, ox + sw, oy + sw);
-    g.addColorStop(0, '#47D8FF'); g.addColorStop(0.3 + pulse * 0.3, '#6A5CFF'); g.addColorStop(1, '#FF3DF0');
-    ctx.strokeStyle = g; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const proj = ([x, y, z]) => { const x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y1 = y * ct - z1 * st, z2 = y * st + z1 * ct, k = 3.2 / (3.2 - z2); return [ox + x1 * r * k, oy + y1 * r * k, z2]; };
-    // seams at the back are faint, seams at the front bright, each drawn wide and soft then thin and sharp for a glow
-    const lines = seams.map((s) => { const q = s.map(proj); return [q, q.reduce((a, p) => a + p[2], 0) / q.length]; }).sort((a, b) => a[1] - b[1]);
-    // grouped into four brightness bands so the whole ball is only a handful of strokes
-    const bands = [[], [], [], []];
-    for (const [q, z] of lines) bands[Math.min(3, Math.max(0, Math.floor(((z + 1) / 2) * 4)))].push(q);
-    for (const [w, a] of cost > 6 ? [[2.2, 0.85]] : [[9, 0.07], [2.2, 0.85]]) {
-      ctx.lineWidth = w;
-      bands.forEach((band, i) => {
-        ctx.globalAlpha = a * (0.18 + 0.82 * ((i + 0.5) / 4) ** 1.6);
-        ctx.beginPath(); for (const q of band) q.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
-      });
-    }
-    // little stars orbiting the ball on tilted paths, twinkling, smaller and dimmer when they pass behind it
-    for (const s of stars) {
-      const ang = s.a + t * s.v, c = Math.cos(ang), n = Math.sin(ang), x = c * s.d, y0 = n * s.d * Math.sin(s.tilt), z0 = n * s.d * Math.cos(s.tilt);
-      const x2 = x * Math.cos(s.spin) - y0 * Math.sin(s.spin), y2 = x * Math.sin(s.spin) + y0 * Math.cos(s.spin), k = 3.2 / (3.2 - z0);
-      const sx = ox + x2 * r * k, sy2 = oy + y2 * r * k, behind = z0 < 0 && Math.hypot(x2, y2) < 1;
-      const tw = 0.55 + 0.45 * Math.sin(t * s.tw + s.a * 3), size = s.size * k * (cost > 6 ? 1 : 1.25);
-      ctx.globalAlpha = (behind ? 0.25 : 0.95) * tw;
-      ctx.fillStyle = s.col; ctx.beginPath();
-      for (let i = 0; i < 10; i++) { const rr = i % 2 ? size * 0.42 : size, aa = -Math.PI / 2 + (i * Math.PI) / 5 + t * s.rot; ctx.lineTo(sx + Math.cos(aa) * rr, sy2 + Math.sin(aa) * rr); }
-      ctx.closePath(); ctx.fill();
-      if (!behind && cost <= 6) { ctx.globalAlpha = 0.18 * tw; ctx.beginPath(); ctx.arc(sx, sy2, size * 2.2, 0, Math.PI * 2); ctx.fill(); }
-    }
-    ctx.globalAlpha = 1;
-    cost = cost * 0.9 + (performance.now() - t0) * 0.1;
+// The moving background behind every page: bundles of neon lines in rainbow colours that bend round soft corners,
+// each drawn once at the screen's own sharpness and then drifted slowly, with purple light moving behind them
+document.body.insertAdjacentHTML('afterbegin', '<div id="bgfx" aria-hidden="true"><i class="glow"></i><i class="glow two"></i><i class="floor"></i></div>');
+(function bgBands() {
+  const box = document.getElementById('bgfx');
+  // each bundle follows a path with one bend (as parts of the screen), and is drawn as stripes: colour, gap, colour, gap...
+  const PATHS = [[[-0.08, 0.46], [0.15, 0.57], [0.19, 1.12]], [[0.8, -0.12], [0.77, 0.19], [1.08, 0.74]], [[0.45, 1.12], [0.55, 0.79], [1.08, 0.96]]];
+  const HUES = [225, 195, 160, 85, 350, 320, 280, 205];
+  const build = () => {
+    box.querySelectorAll('canvas').forEach((c) => c.remove());
+    const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1), base = Math.min(W, H) * 0.16, n = HUES.length * 2;
+    PATHS.forEach((path, b) => {
+      const pts = path.map(([x, y]) => [x * W, y * H]), pad = base + 20;
+      const x0 = Math.min(...pts.map((p) => p[0])) - pad, y0 = Math.min(...pts.map((p) => p[1])) - pad, x1 = Math.max(...pts.map((p) => p[0])) + pad, y1 = Math.max(...pts.map((p) => p[1])) + pad;
+      const cv = document.createElement('canvas'); cv.className = `band b${b}`;
+      cv.width = (x1 - x0) * dpr; cv.height = (y1 - y0) * dpr; Object.assign(cv.style, { left: x0 + 'px', top: y0 + 'px', width: x1 - x0 + 'px', height: y1 - y0 + 'px' });
+      const c = cv.getContext('2d'); c.scale(dpr, dpr); c.translate(-x0, -y0); c.lineJoin = 'round'; c.lineCap = 'butt';
+      const line = () => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); };
+      // a soft glow under the whole bundle first
+      c.globalAlpha = 0.18; c.strokeStyle = '#3A5BFF'; c.lineWidth = base * 1.25; line(); c.stroke(); c.globalAlpha = 1;
+      for (let k = 0; k <= n; k++) {
+        const w = base * (1 - k / (n + 1));
+        if (k % 2) { c.globalCompositeOperation = 'destination-out'; c.strokeStyle = '#000'; c.shadowBlur = 0; }
+        else { c.globalCompositeOperation = 'source-over'; const h = HUES[(k / 2 + b * 3) % HUES.length]; c.strokeStyle = c.shadowColor = `hsl(${h} 100% ${h > 60 && h < 120 ? 62 : 58}%)`; c.shadowBlur = 10; }
+        c.lineWidth = w; line(); c.stroke();
+      }
+      c.shadowBlur = 0; c.globalCompositeOperation = 'destination-out'; c.lineWidth = base * (1 - n / (n + 1)) + 1; line(); c.stroke();
+      box.append(cv);
+    });
   };
-  requestAnimationFrame(draw);
+  let timer; addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(build, 200); });
+  build();
 })();
 let realCrests = false;
 // Once the folder is found, every badge and the Champions League pictures are fetched straight away in the background,

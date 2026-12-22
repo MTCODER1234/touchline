@@ -380,3 +380,12 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 /* The walkout fills the whole screen over the moving Champions League background, whatever the screen's shape */
 #stage > .walkout { translate:none !important; background:transparent; }
 #stage:has(> .walkout) { background:transparent !important; } #stage:has(> .walkout) > :not(.walkout) { visibility:hidden; }
+
+/* The neon line bundles: each drifts and breathes slowly on its own */
+#bgfx .band { position:absolute; will-change:transform; animation:banddrift 22s ease-in-out infinite alternate; }
+#bgfx .band.b1 { animation-duration:27s; animation-direction:alternate-reverse; transform-origin:100% 0; }
+#bgfx .band.b2 { animation-duration:31s; transform-origin:100% 100%; }
+@keyframes banddrift { 0% { transform:translate(-1.5%,1%) rotate(-1.5deg) scale(1); opacity:.85; } 50% { opacity:1; } 100% { transform:translate(1.5%,-1.5%) rotate(1.5deg) scale(1.05); opacity:.9; } }
+@media (prefers-reduced-motion:reduce) { #bgfx .band { animation:banddrift 22s ease-in-out infinite alternate !important; } }
+#bgfx { background:radial-gradient(ellipse at 55% 55%, #0A1A8A 0%, #050A55 45%, #02032E 100%); }
+#bgfx .glow, #bgfx .glow.two, #bgfx .floor { background-size:100% 100%; } #bgfx .glow { background:radial-gradient(closest-side, rgba(70,130,255,.4), rgba(80,50,255,.14) 55%, transparent); } #bgfx .glow.two { background:radial-gradient(closest-side, rgba(210,60,255,.38), rgba(140,40,255,.12) 55%, transparent); } #bgfx .floor { background:radial-gradient(closest-side, rgba(225,60,255,.35), rgba(120,50,255,.12) 55%, transparent); }
