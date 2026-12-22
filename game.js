@@ -651,10 +651,17 @@ async function showEvent() {
   const e = drawEvent(G), [title, text, who, colour] = EVENTS[e.kind];
   const p = e.player && byId(G, e.player), t = p ? teamOf(G, p) : 0, subs = p ? bench(G, t) : [];
   const el = document.createElement('div');
-  el.className = 'event'; el.style.cssText = 'inset:0;z-index:20;color:#fff;background:#070C18'; stage.onclick = null;
-  el.innerHTML = `${ART.eventbg}<div style="position:absolute;left:0;right:0;top:48px;text-align:center"><h1 style="font-size:68px">Event card</h1></div><div style="position:absolute;left:510px;top:190px;perspective:1600px"><div class="flip"><div>${ART.back}</div><div class="ev"><svg viewBox="0 0 300 190" width="100%" aria-hidden="true">${ART.events[e.kind]}</svg><div><h3 style="color:${colour}">${title}</h3>${text}</div><footer style="background:${colour}">${who}</footer></div></div></div><div class="col" aria-live="polite" style="position:absolute;left:1000px;top:320px;width:380px;gap:18px" id="story"></div>`;
+  el.className = 'event' + (G.cup ? ' cup' : ''); el.style.cssText = 'inset:0;z-index:20;color:#fff'; stage.onclick = null;
+  // The backdrop fills the whole screen and the card scene sits in a 1440 by 900 box in its middle
+  el.innerHTML = `${G.cup ? '' : ART.eventbg.replace('<svg ', '<svg preserveAspectRatio="xMidYMid slice" ')}<div class="evbox"><div style="position:absolute;left:0;right:0;top:48px;text-align:center">${clLogo(64, 'display:block;margin:-20px auto 6px')}<h1 style="font-size:68px">Event card</h1></div><div style="position:absolute;left:510px;top:190px;perspective:1600px"><div class="flip"><div>${ART.back}</div><div class="ev"><svg viewBox="0 0 300 190" width="100%" aria-hidden="true">${ART.events[e.kind]}</svg><div><h3 style="color:${colour}">${title}</h3>${text}</div><footer style="background:${colour}"><span>${who}</span>${clLogo(40)}</footer></div></div></div><div class="col" aria-live="polite" style="position:absolute;left:1000px;top:320px;width:380px;gap:18px" id="story"></div></div>`;
   stage.append(el); fillCrests();
-  await wait(700); el.querySelector('.flip').classList.add('up'); await wait(800);
+  const box = el.querySelector('.evbox'), fitBox = () => {
+    // Stretch past the stage so the backdrop reaches every edge of the window
+    const r = stage.getBoundingClientRect(), k = r.width / stage.offsetWidth || 1;
+    Object.assign(el.style, { left: -r.left / k + 'px', right: -(innerWidth - r.right) / k + 'px', top: -r.top / k + 'px', bottom: -(innerHeight - r.bottom) / k + 'px' });
+    box.style.scale = Math.min(1, el.clientWidth / 1440, el.clientHeight / 900); };
+  fitBox(); addEventListener('resize', fitBox);
+  requestAnimationFrame(fitBox); await wait(700); fitBox(); el.querySelector('.flip').classList.add('up'); await wait(800);
   const story = el.querySelector('#story'), say = (s, buttons) => { story.innerHTML = `<h2 style="font-size:42px;line-height:1.1">${esc(s)}</h2>${buttons}`; story.querySelector('button')?.focus({ preventScroll: true }); return clicked(story); };
   const ok = '<button class="gold" data-v="ok">Back to the match</button>';
   if (e.kind === 'injury') {
@@ -665,7 +672,7 @@ async function showEvent() {
     }
     const was = p.name; await say(`${was === p.name ? e.text + ' ' : ''}${injury(G, p, on)}`, ok);
   } else await say(e.text, ok);
-  el.remove();
+  removeEventListener('resize', fitBox); el.remove();
   if (e.pen !== undefined && (await penalty(e.pen)) && G.match.side === e.pen) {
     // Nobody has played this turn yet, so the side that conceded kicks off and goes first
     G.match.first = G.match.side = 1 - e.pen; beginTurn(G);

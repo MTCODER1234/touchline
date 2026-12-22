@@ -423,3 +423,8 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .mbar { position:absolute; right:7px; top:12px; bottom:12px; width:4px; border-radius:2px; background:rgba(255,255,255,.1); z-index:2; pointer-events:none; }
 .mbar i { position:absolute; left:0; right:0; border-radius:2px; background:rgba(255,255,255,.55); }
 .statsbox .mwrap { width:100%; } .statsbox .mbar { background:rgba(0,0,0,.1); } .statsbox .mbar i { background:rgba(0,0,0,.35); }
+/* Event cards cover the whole screen, with the moving background in the Champions League */
+#stage > .event { translate:none !important; overflow:hidden; background:#070C18; } #stage > .event.cup { background:transparent; }
+#stage:has(> .event) { background:transparent !important; } #stage:has(> .event) > :not(.event):not(.toast) { visibility:hidden; }
+.event > svg { width:100%; height:100%; } .evbox { position:absolute; left:50%; top:50%; width:1440px; height:900px; margin:-450px 0 0 -720px; }
+.ev footer { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:46px; }
