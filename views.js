@@ -206,8 +206,52 @@ function clubArt(b) {
 }
 // Real club badges, when a crests folder sits next to the game. Without it the flat crests are drawn instead
 const CREST_RATIO = {"aek-athens":0.77,"arsenal":0.85,"aston-villa":0.71,"atletico-madrid":0.8,"barcelona":0.9,"bayern-munich":0.99,"borussia-dortmund":1.06,"club-brugge":0.72,"como":0.95,"fenerbahce":1.0,"feyenoord":1.02,"galatasaray":0.73,"inter-milan":1.08,"lask":0.81,"lens":0.75,"lille":1.06,"liverpool":0.92,"manchester-city":1.0,"manchester-united":1.01,"napoli":1.0,"paris-saint-germain":1.0,"porto":0.74,"psv-eindhoven":1.08,"rb-leipzig":1.51,"real-betis":1.02,"real-madrid":0.7,"roma":0.8,"sabah":0.81,"shakhtar-donetsk":0.67,"slavia-prague":0.9,"slovan-bratislava":0.79,"sporting-cp":0.71,"vfb-stuttgart":0.89,"viking":1.65,"villarreal":0.76}; // width over height of each badge picture
-// The moving background behind every page: deep blue with glowing light trails that drift and turn slowly
-document.body.insertAdjacentHTML('afterbegin', `<div id="bgfx" aria-hidden="true"><i class="ball"></i><i class="glow"></i><i class="glow two"></i><svg class="arcs" viewBox="-800 -800 1600 1600"><defs><linearGradient id="bgl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3FD0FF"/><stop offset=".55" stop-color="#5B5BFF"/><stop offset="1" stop-color="#F03CFF"/></linearGradient></defs>${[0, 1, 2, 3, 4, 5].map((i) => { const rx = 700 - i * 60, ry = 260 + i * 70, rot = i * 31; return `<ellipse rx="${rx}" ry="${ry}" transform="rotate(${rot})" fill="none" stroke="url(#bgl)" stroke-width="14" opacity=".08"/><ellipse rx="${rx}" ry="${ry}" transform="rotate(${rot})" fill="none" stroke="url(#bgl)" stroke-width="2" opacity=".7"/>`; }).join('')}</svg><svg class="arcs two" viewBox="-800 -800 1600 1600">${[0, 1, 2].map((i) => `<path d="M${-760 + i * 90} ${300 - i * 80}Q${-100 + i * 60} ${-620 + i * 120} ${760 - i * 70} ${-120 + i * 140}" fill="none" stroke="url(#bgl)" stroke-width="2" opacity=".55"/>`).join('')}</svg></div>`);
+// The moving background behind every page: a big football drawn from glowing lines, turning slowly in real 3D,
+// with purple and pink light drifting behind it. It is drawn fresh at the screen's own sharpness, so it never looks blurry
+document.body.insertAdjacentHTML('afterbegin', '<div id="bgfx" aria-hidden="true"><i class="glow"></i><i class="glow two"></i><canvas id="bgball"></canvas><i class="floor"></i></div>');
+(function bgBall() {
+  // The corners of a football's panels (a truncated icosahedron) and the seams between them
+  const f = (1 + Math.sqrt(5)) / 2, P = [], E = [];
+  const cyc = (a, b, c) => [[a, b, c], [b, c, a], [c, a, b]];
+  const signs = (v) => { let out = [[]]; for (const x of v) out = out.flatMap((o) => (x ? [[...o, x], [...o, -x]] : [[...o, 0]])); return out; };
+  for (const base of [[0, 1, 3 * f], [1, 2 + f, 2 * f], [f, 2, f * f * f]]) for (const p of cyc(...base)) for (const q of signs(p)) if (!P.some((r) => r.every((x, i) => Math.abs(x - q[i]) < 1e-6))) P.push(q);
+  const R0 = Math.hypot(...P[0]);
+  for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) if (Math.abs(Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1], P[i][2] - P[j][2]) - 2) < 1e-6) E.push([i, j]);
+  // each seam is bent onto the ball's surface so the ball looks round, not faceted
+  const seams = E.map(([i, j]) => Array.from({ length: 7 }, (_, k) => { const t = k / 6, v = P[i].map((x, d) => x + (P[j][d] - x) * t), l = Math.hypot(...v); return v.map((x) => x / l); }));
+  const cv = document.getElementById('bgball'), ctx = cv.getContext('2d');
+  let W = 0, H = 0, dpr = 1, last = 0, cost = 0; // cost: how long a frame takes here, so slower computers get a lighter ball
+  const size = () => { dpr = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; };
+  addEventListener('resize', size); size();
+  const draw = (now) => {
+    requestAnimationFrame(draw);
+    if (now - last < (cost > 6 ? 66 : 40)) return; // 25 frames a second is plenty for something this slow (15 on a slow computer)
+    last = now;
+    if (document.hidden || stage.querySelector('#pitch, #fp')) return; // nothing to draw behind the board or a shot
+    const t0 = performance.now(), t = now / 1000, yaw = t * 0.12, tilt = 0.35 + Math.sin(t * 0.07) * 0.15, cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt);
+    const r = Math.min(W * 0.36, H * 0.56), ox = W * 0.3 + Math.sin(t * 0.05) * W * 0.03, oy = H * 0.52 + Math.cos(t * 0.06) * H * 0.03;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    const g = ctx.createLinearGradient(ox - r, oy - r, ox + r, oy + r);
+    g.addColorStop(0, '#47D8FF'); g.addColorStop(0.45, '#6A5CFF'); g.addColorStop(1, '#FF3DF0');
+    ctx.strokeStyle = g; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const proj = ([x, y, z]) => { const x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y1 = y * ct - z1 * st, z2 = y * st + z1 * ct, k = 3.2 / (3.2 - z2); return [ox + x1 * r * k, oy + y1 * r * k, z2]; };
+    // seams at the back are faint, seams at the front bright, each drawn wide and soft then thin and sharp for a glow
+    const lines = seams.map((s) => { const q = s.map(proj); return [q, q.reduce((a, p) => a + p[2], 0) / q.length]; }).sort((a, b) => a[1] - b[1]);
+    // grouped into four brightness bands so the whole ball is only a handful of strokes
+    const bands = [[], [], [], []];
+    for (const [q, z] of lines) bands[Math.min(3, Math.max(0, Math.floor(((z + 1) / 2) * 4)))].push(q);
+    for (const [w, a] of cost > 6 ? [[2.2, 0.85]] : [[9, 0.07], [2.2, 0.85]]) {
+      ctx.lineWidth = w;
+      bands.forEach((band, i) => {
+        ctx.globalAlpha = a * (0.18 + 0.82 * ((i + 0.5) / 4) ** 1.6);
+        ctx.beginPath(); for (const q of band) q.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+      });
+    }
+    ctx.globalAlpha = 1;
+    cost = cost * 0.9 + (performance.now() - t0) * 0.1;
+  };
+  requestAnimationFrame(draw);
+})();
 let realCrests = false;
 // Once the folder is found, every badge and the Champions League pictures are fetched straight away in the background,
 // so they are ready before any screen needs them instead of popping in late
@@ -216,7 +260,7 @@ function preloadCrests() {
   const files = [...Object.keys(CREST_RATIO), 'ucl-logo-white', 'ucl-logo-dark', 'ucl-trophy-light', 'ucl-trophy-dark', 'ball', 'ball-cl'];
   files.forEach((f, i) => setTimeout(() => { const im = new Image(); im.decoding = 'async'; im.src = `crests/${f}.png`; im.decode?.().catch(() => {}); crestStore.push(im); }, i * 15));
 }
-const crestProbe = new Image(); crestProbe.onload = () => { realCrests = true; preloadCrests(); const bg = new Image(); bg.onload = () => document.getElementById('bgfx')?.classList.add('pic'); bg.src = 'crests/ucl-bg.jpg'; }; crestProbe.src = 'crests/real-madrid.png';
+const crestProbe = new Image(); crestProbe.onload = () => { realCrests = true; preloadCrests(); }; crestProbe.src = 'crests/real-madrid.png';
 const crestSlug = (name) => name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 function crestInner(b) {
   if (b.img && realCrests) {
