@@ -202,7 +202,7 @@ const resultsHtml = (cup, d) => `<h2 style="font-size:40px;margin-bottom:16px">M
 async function walkout() {
   const s = session, next = nextGame(G.cup), show = document.createElement('div');
   show.className = 'walkout'; show.innerHTML = `<i class="beam"></i><i class="beam two"></i>
-    <p>${esc(next.name)}<small>Champions League${next.where ? ', ' + next.where : ''}</small></p><div class="row sides"><div class="from-left">${mark(YOU, 250)}<h2>${clubName(YOU)}</h2></div><b class="big versus">v</b><div class="from-right">${mark(next.foe, 250)}<h2>${clubName(next.foe)}</h2></div></div>`;
+    ${clLogo(110, 'position:relative')}<p>${esc(next.name)}<small>Champions League${next.where ? ', ' + next.where : ''}</small></p><div class="row sides"><div class="from-left">${mark(YOU, 250)}<h2>${clubName(YOU)}</h2></div><b class="big versus">v</b><div class="from-right">${mark(next.foe, 250)}<h2>${clubName(next.foe)}</h2></div></div>`;
   stage.append(show); cheer(0.5);
   await Promise.race([wait(3000), new Promise((done) => { show.onclick = done; })]);
   if (s === session) show.remove();
@@ -242,7 +242,7 @@ async function cupResult() {
   if (won) cheer();
   const line = champ ? 'You have won the Champions League!' : knockout ? (!m.decides ? lead : won ? `You are through to the ${ROUNDS[cup.ko.round].toLowerCase()}` : cup.out) : cup.ko ? (cup.out || (at <= 8 ? `${ordinal(at)}! Straight into the round of 16` : `${ordinal(at)}, so you go into the knockout playoffs`)) : `You were ${ordinal(was)}. Now you are ${ordinal(at)}`;
   const head = champ ? 'Champions!' : m.decides ? (won ? 'You are through!' : 'Knocked out') : won ? 'You win!' : x === y ? 'A draw' : 'Beaten';
-  const asked = ask(`<div class="cupback">${ART.stands}</div><div class="page cup endcard" id="party">${champ ? CUP_ART(280) : `<div class="row" style="gap:40px">${mark(YOU, 190)}<div class="big score">${x} : ${y}</div>${mark(next.foe, 220)}</div>`}<h1>${head}</h1><p style="font-size:24px">${next.leg === 2 ? `${p} : ${q} over the two legs${m.over ? ' after extra time' : ''}. ` : m.over ? 'After extra time. ' : ''}${pens ? `${pens[0]} : ${pens[1]} on penalties. ` : ''}${esc(line)}</p><p style="font-size:18px">${esc(next.name)} against ${esc(G.teams[1].name)}, ${next.where}</p><button class="play sun" style="width:420px" data-v="ok">${champ ? 'Lift the cup' : knockout ? 'See the bracket' : 'See the table'}</button></div>`);
+  const asked = ask(`<div class="cupback">${ART.stands}</div><div class="page cup endcard" id="party">${champ ? '' : clLogo(90)}${champ ? CUP_ART(280) : `<div class="row" style="gap:40px">${mark(YOU, 190)}<div class="big score">${x} : ${y}</div>${mark(next.foe, 220)}</div>`}<h1>${head}</h1><p style="font-size:24px">${next.leg === 2 ? `${p} : ${q} over the two legs${m.over ? ' after extra time' : ''}. ` : m.over ? 'After extra time. ' : ''}${pens ? `${pens[0]} : ${pens[1]} on penalties. ` : ''}${esc(line)}</p><p style="font-size:18px">${esc(next.name)} against ${esc(G.teams[1].name)}, ${next.where}</p><button class="play sun" style="width:420px" data-v="ok">${champ ? 'Lift the cup' : knockout ? 'See the bracket' : 'See the table'}</button></div>`);
   if (won && (m.decides || !knockout)) confetti(document.getElementById('party'), [G.teams[0].kit.c1, '#FFD23F', '#fff']);
   await asked;
 }

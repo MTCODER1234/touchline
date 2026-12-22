@@ -240,6 +240,8 @@ document.body.insertAdjacentHTML('afterbegin', '<div id="bgfx" aria-hidden="true
   build();
 })();
 let realCrests = false;
+// Your white Champions League logo, shown around the game in Champions League mode (only where the crests folder is)
+const clLogo = (h, style = '') => (realCrests && typeof G !== 'undefined' && G?.cup ? `<img class="cllogo-img" src="crests/ucl-logo-white.png" alt="Champions League" style="height:${h}px;width:auto;${style}">` : '');
 // Once the folder is found, every badge and the Champions League pictures are fetched straight away in the background,
 // so they are ready before any screen needs them instead of popping in late
 const crestStore = [];
