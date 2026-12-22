@@ -220,6 +220,7 @@ document.body.insertAdjacentHTML('afterbegin', '<div id="bgfx" aria-hidden="true
   // each seam is bent onto the ball's surface so the ball looks round, not faceted
   const seams = E.map(([i, j]) => Array.from({ length: 7 }, (_, k) => { const t = k / 6, v = P[i].map((x, d) => x + (P[j][d] - x) * t), l = Math.hypot(...v); return v.map((x) => x / l); }));
   const cv = document.getElementById('bgball'), ctx = cv.getContext('2d');
+  const stars = Array.from({ length: 48 }, (_, i) => ({ a: i * 2.39, v: 0.05 + (i % 5) * 0.018, d: 1.12 + ((i * 37) % 40) / 100, tilt: 0.3 + ((i * 53) % 100) / 70, spin: ((i * 71) % 100) / 16, size: 5 + (i % 4) * 2.4, tw: 1.5 + (i % 7) * 0.4, rot: (i % 2 ? 1 : -1) * 0.3, col: ['#FFFFFF', '#9FE6FF', '#E7A8FF', '#FF8BF2'][i % 4] }));
   let W = 0, H = 0, dpr = 1, last = 0, cost = 0; // cost: how long a frame takes here, so slower computers get a lighter ball
   const size = () => { dpr = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; };
   addEventListener('resize', size); size();
@@ -231,8 +232,10 @@ document.body.insertAdjacentHTML('afterbegin', '<div id="bgfx" aria-hidden="true
     const t0 = performance.now(), t = now / 1000, yaw = t * 0.12, tilt = 0.35 + Math.sin(t * 0.07) * 0.15, cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt);
     const r = Math.min(W * 0.36, H * 0.56), ox = W * 0.3 + Math.sin(t * 0.05) * W * 0.03, oy = H * 0.52 + Math.cos(t * 0.06) * H * 0.03;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-    const g = ctx.createLinearGradient(ox - r, oy - r, ox + r, oy + r);
-    g.addColorStop(0, '#47D8FF'); g.addColorStop(0.45, '#6A5CFF'); g.addColorStop(1, '#FF3DF0');
+    // the seams pulse: the cyan to magenta sweep slides slowly back and forth across the ball
+    const pulse = (Math.sin(t * 0.6) + 1) / 2, sw = r * (0.6 + pulse * 0.8);
+    const g = ctx.createLinearGradient(ox - sw, oy - sw, ox + sw, oy + sw);
+    g.addColorStop(0, '#47D8FF'); g.addColorStop(0.3 + pulse * 0.3, '#6A5CFF'); g.addColorStop(1, '#FF3DF0');
     ctx.strokeStyle = g; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const proj = ([x, y, z]) => { const x1 = x * cy + z * sy, z1 = -x * sy + z * cy, y1 = y * ct - z1 * st, z2 = y * st + z1 * ct, k = 3.2 / (3.2 - z2); return [ox + x1 * r * k, oy + y1 * r * k, z2]; };
     // seams at the back are faint, seams at the front bright, each drawn wide and soft then thin and sharp for a glow
@@ -246,6 +249,18 @@ document.body.insertAdjacentHTML('afterbegin', '<div id="bgfx" aria-hidden="true
         ctx.globalAlpha = a * (0.18 + 0.82 * ((i + 0.5) / 4) ** 1.6);
         ctx.beginPath(); for (const q of band) q.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
       });
+    }
+    // little stars orbiting the ball on tilted paths, twinkling, smaller and dimmer when they pass behind it
+    for (const s of stars) {
+      const ang = s.a + t * s.v, c = Math.cos(ang), n = Math.sin(ang), x = c * s.d, y0 = n * s.d * Math.sin(s.tilt), z0 = n * s.d * Math.cos(s.tilt);
+      const x2 = x * Math.cos(s.spin) - y0 * Math.sin(s.spin), y2 = x * Math.sin(s.spin) + y0 * Math.cos(s.spin), k = 3.2 / (3.2 - z0);
+      const sx = ox + x2 * r * k, sy2 = oy + y2 * r * k, behind = z0 < 0 && Math.hypot(x2, y2) < 1;
+      const tw = 0.55 + 0.45 * Math.sin(t * s.tw + s.a * 3), size = s.size * k * (cost > 6 ? 1 : 1.25);
+      ctx.globalAlpha = (behind ? 0.25 : 0.95) * tw;
+      ctx.fillStyle = s.col; ctx.beginPath();
+      for (let i = 0; i < 10; i++) { const rr = i % 2 ? size * 0.42 : size, aa = -Math.PI / 2 + (i * Math.PI) / 5 + t * s.rot; ctx.lineTo(sx + Math.cos(aa) * rr, sy2 + Math.sin(aa) * rr); }
+      ctx.closePath(); ctx.fill();
+      if (!behind && cost <= 6) { ctx.globalAlpha = 0.18 * tw; ctx.beginPath(); ctx.arc(sx, sy2, size * 2.2, 0, Math.PI * 2); ctx.fill(); }
     }
     ctx.globalAlpha = 1;
     cost = cost * 0.9 + (performance.now() - t0) * 0.1;
