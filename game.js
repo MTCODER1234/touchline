@@ -244,46 +244,86 @@ const gpBar = (v) => (v >= 80 ? '#3DDC84' : v >= 65 ? '#FFC93C' : v >= 50 ? '#FF
 // A little upright diagram of a shape, for the formation cards
 const gpThumb = (k) => `<svg width="150" height="96" viewBox="0 0 150 96" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.5"><rect x="1" y="1" width="148" height="94" rx="4"/><path d="M38 95V72H112V95M55 1A20 20 0 0 0 95 1"/></g>${slotsFor(k).map((s) => { const c = gpSpot(s, 150, 96); return `<circle cx="${c.x}" cy="${c.y}" r="5" fill="${s.role === 'GK' ? '#FFD23F' : '#fff'}"/>`; }).join('')}</svg>`;
 let gpTab = 'squad';
+// The whole game plan screen. men lines up with slots; swap says whether tapping two players swaps them
+function gpHtml({ T, slots, men, subs, sel, foot, swap }) {
+  const who = (id) => men.find((p) => p.id === id) || subs.find((p) => p.id === id);
+  const at = (p) => { const i = men.indexOf(p); return i < 0 ? null : slots[i]; };
+  const off = (p, s) => s && s.role !== p.pos;
+  // A player on the pitch: just his shirt, his rating and his name
+  const man = (p, s) => `<button class="gpman${sel === p.id ? ' on' : ''}${off(p, s) ? ' off' : ''}" data-v="p:${p.id}" aria-pressed="${sel === p.id}" aria-label="${esc(p.name)}, ${POS[p.pos]}, rated ${p.r}${off(p, s) ? ', out of position' : ''}">${shirt(p.num, T.kit, 72)}<b>${p.r}</b><span>${esc(p.name)}</span></button>`;
+  const pitch = slots.map((s, i) => { const c = gpSpot(s), p = men[i]; if (!p) return ''; return `<div class="gpspot" style="left:${c.x}px;top:${c.y}px">${gpTab === 'squad' ? man(p, s) : `<div class="gpform">${shirt(p.num, T.kit, 52)}<span>${slotLabel(s, slots)}</span></div>`}</div>`; }).join('');
+  const subCard = (p) => `<button class="gpsub${sel === p.id ? ' on' : ''}" data-v="p:${p.id}" aria-pressed="${sel === p.id}" aria-label="${esc(p.name)} on the bench, ${POS[p.pos]}, rated ${p.r}"><i style="background:${POS_COLOUR[p.pos]}">${p.pos}</i><b>${p.r}</b>${shirt(p.num, T.kit, 70)}<span>${esc(p.name)}</span></button>`;
+  const shape = gpShape(slots);
+  const forms = Object.keys(FORMATIONS).map((k) => `<button class="gpcard${k === shape ? ' on' : ''}" data-v="f:${k}" aria-pressed="${k === shape}"><span>${k.replace(/ /g, '-')}</span>${gpThumb(k)}</button>`).join('');
+  // The bench or the shapes: under the pitch, or on the right on a phone
+  const bottom = (k) => (gpTab === 'squad' ? `<h3>Substitutes</h3><div class="gprow" data-scroll="subs${k}">${subs.map(subCard).join('') || '<p class="gpnone">No one on the bench</p>'}</div>` : `<h3>Formations</h3><div class="gpforms" data-scroll="forms${k}">${forms}</div>`);
+  const left = `<div class="gpleft"><div class="gptabs" role="tablist"><button role="tab" data-v="tab:squad" aria-selected="${gpTab === 'squad'}" class="${gpTab === 'squad' ? 'on' : ''}">Squad</button><button role="tab" data-v="tab:form" aria-selected="${gpTab === 'form'}" class="${gpTab === 'form' ? 'on' : ''}">Formations</button><em>${shape.replace(/ /g, '-')}</em></div>
+    <div class="gppitch">${GP_LINES}${pitch}</div>${bottom('')}</div>`;
+  // The right side: the chosen player, or the club crest when nobody is chosen
+  let right;
+  const p = sel && who(sel);
+  if (p) {
+    const s = at(p);
+    right = `<div class="gpme"><div class="gptop">${shirt(p.num, T.kit, 150)}<div><div class="gpr">${p.r}</div><div class="gppos">${s ? slotLabel(s, slots) : 'Sub'} <small>${POS[p.pos]}</small></div></div>${clLogo(74, 'margin-left:auto;align-self:flex-start')}</div><h2>${esc(p.name)}</h2>
+      ${off(p, s) ? `<p class="gpwarn">Out of position: every stat down 15</p>` : ''}<div class="gpstats">${statList(p).map(([l, v]) => `<div><span>${l}</span><i><u style="width:${v}%;background:${gpBar(v)}"></u></i><b>${v}</b></div>`).join('')}</div>
+      ${swap ? `<p class="gphint">${s ? 'Choose another player to swap him with.' : 'Choose a player on the pitch to bring him on for.'} Tap him again to put him back.</p>` : ''}</div>`;
+  } else right = `<div class="gpclub">${clLogo(64, 'display:block;margin-bottom:8px')}${crest(T.badge, 250)}<h2>${esc(T.name)}</h2>${gpTab === 'squad' && swap ? '<p>Tap a player to see him, then another to swap them.</p>' : ''}</div>`;
+  return `<div class="page gameplan">${left}<div class="gpright">${right}<div class="gpbottom">${bottom('2')}</div>${foot}</div></div>`;
+}
+// Which formation a set of slots is
+const gpShape = (slots) => Object.keys(FORMATIONS).find((k) => JSON.stringify(slotsFor(k)) === JSON.stringify(slots.map(({ role, x, y }) => ({ role, x, y })))) || '';
+// Tabs, formation picks and taps on players that just look; returns true when the click was one of those
+function gpCommon(v, st) {
+  if (v.startsWith('tab:')) { gpTab = v.slice(4); st.sel = null; return true; }
+  return false;
+}
 async function pickLineup(T) {
-  let sel = null; gpTab = 'squad'; formsOpen = false;
+  const st = { sel: null }; gpTab = 'squad';
   for (;;) {
-    const slots = slotsFor(T.formation), who = (id) => T.squad.find((p) => p.id === id), subs = T.squad.filter((p) => !T.line.includes(p.id));
-    const at = (p) => { const i = T.line.indexOf(p.id); return i < 0 ? null : slots[i]; };
-    const off = (p, s) => s && s.role !== p.pos;
-    // A player on the pitch: just his shirt, his rating and his name
-    const man = (p, s) => `<button class="gpman${sel === p.id ? ' on' : ''}${off(p, s) ? ' off' : ''}" data-v="p:${p.id}" aria-pressed="${sel === p.id}" aria-label="${esc(p.name)}, ${POS[p.pos]}, rated ${p.r}${off(p, s) ? ', out of position' : ''}">${shirt(p.num, T.kit, 72)}<b>${p.r}</b><span>${esc(p.name)}</span></button>`;
-    const pitch = slots.map((s, i) => { const c = gpSpot(s), p = who(T.line[i]); return `<div class="gpspot" style="left:${c.x}px;top:${c.y}px">${gpTab === 'squad' ? man(p, s) : `<div class="gpform">${shirt(p.num, T.kit, 52)}<span>${slotLabel(s, slots)}</span></div>`}</div>`; }).join('');
-    const subCard = (p) => `<button class="gpsub${sel === p.id ? ' on' : ''}" data-v="p:${p.id}" aria-pressed="${sel === p.id}" aria-label="${esc(p.name)} on the bench, ${POS[p.pos]}, rated ${p.r}"><i style="background:${POS_COLOUR[p.pos]}">${p.pos}</i><b>${p.r}</b>${shirt(p.num, T.kit, 70)}<span>${esc(p.name)}</span></button>`;
-    const forms = Object.keys(FORMATIONS).map((k) => `<button class="gpcard${k === T.formation ? ' on' : ''}" data-v="f:${k}" aria-pressed="${k === T.formation}"><span>${k.replace(/ /g, '-')}</span>${gpThumb(k)}</button>`).join('');
-    // The bench or the shapes: under the pitch, or on the right on a phone
-    const bottom = (k) => (gpTab === 'squad' ? `<h3>Substitutes</h3><div class="gprow" data-scroll="subs${k}">${subs.map(subCard).join('') || '<p class="gpnone">No one on the bench</p>'}</div>` : `<h3>Formations</h3><div class="gpforms" data-scroll="forms${k}">${forms}</div>`);
-    const left = `<div class="gpleft"><div class="gptabs" role="tablist"><button role="tab" data-v="tab:squad" aria-selected="${gpTab === 'squad'}" class="${gpTab === 'squad' ? 'on' : ''}">Squad</button><button role="tab" data-v="tab:form" aria-selected="${gpTab === 'form'}" class="${gpTab === 'form' ? 'on' : ''}">Formations</button><em>${T.formation.replace(/ /g, '-')}</em></div>
-      <div class="gppitch">${GP_LINES}${pitch}</div>
-      ${bottom('')}</div>`;
-    // The right side: the chosen player, or the club crest when nobody is chosen
-    let right;
-    if (sel) {
-      const p = who(sel), s = at(p), stats = statList(p);
-      right = `<div class="gpme"><div class="gptop">${shirt(p.num, T.kit, 150)}<div><div class="gpr">${p.r}</div><div class="gppos">${s ? slotLabel(s, slots) : 'Sub'} <small>${POS[p.pos]}</small></div></div></div><h2>${esc(p.name)}</h2>
-        ${off(p, s) ? `<p class="gpwarn">Out of position: every stat down 15</p>` : ''}<div class="gpstats">${stats.map(([l, v]) => `<div><span>${l}</span><i><u style="width:${v}%;background:${gpBar(v)}"></u></i><b>${v}</b></div>`).join('')}</div>
-        <p class="gphint">${s ? 'Choose another player to swap him with.' : 'Choose a player on the pitch to bring him on for.'} Tap him again to put him back.</p></div>`;
-    } else right = `<div class="gpclub">${clLogo(64, 'display:block;margin-bottom:8px')}${crest(T.badge, 250)}<h2>${esc(T.name)}</h2><p>${gpTab === 'squad' ? 'Tap a player to see him, then another to swap them.' : 'Pick a shape. Your best players fill it.'}</p></div>`;
-    const v = await ask(`<div class="page gameplan">${left}<div class="gpright">${right}<div class="gpbottom">${bottom('2')}</div><button class="gold gpgo" data-v="go">Kick off</button></div></div>`);
-    if (v.startsWith('tab:')) { gpTab = v.slice(4); sel = null; continue; }
-    if (v.startsWith('f:')) { const nf = v.slice(2); if (nf !== T.formation) { T.formation = nf; autoPick(T); } sel = null; continue; }
+    const slots = slotsFor(T.formation), men = T.line.map((id) => T.squad.find((p) => p.id === id)), subs = T.squad.filter((p) => !T.line.includes(p.id));
+    const v = await ask(gpHtml({ T, slots, men, subs, sel: st.sel, swap: true, foot: '<button class="gold gpgo" data-v="go">Kick off</button>' }));
+    if (gpCommon(v, st)) continue;
+    if (v.startsWith('f:')) { const nf = v.slice(2); if (nf !== T.formation) { T.formation = nf; autoPick(T); } st.sel = null; continue; }
     const [k, x] = v.split(':');
     if (k === 'go') return;
     if (k === 'p') {
-      if (!sel) sel = x;
-      else if (sel === x) sel = null;
-      else {
-        const a = T.line.indexOf(sel), b = T.line.indexOf(x);
-        if (a < 0 && b < 0) { sel = x; continue; } // two subs: just look at the other one
-        if (a >= 0) T.line[a] = x; if (b >= 0) T.line[b] = sel;
-        sel = null;
-      }
+      const sel = st.sel;
+      if (!sel || sel === x) { st.sel = sel === x ? null : x; continue; }
+      const a = T.line.indexOf(sel), b = T.line.indexOf(x);
+      if (a < 0 && b < 0) { st.sel = x; continue; } // two subs: just look at the other one
+      if (a >= 0) T.line[a] = x; if (b >= 0) T.line[b] = sel;
+      st.sel = null;
     }
   }
+}
+// Mid match: the same screen over the board. Pick a shape and see where everyone would stand
+async function tactics(t) {
+  const T = G.teams[t], st = { sel: null }; let f = T.formation; gpTab = 'form';
+  const el = document.createElement('div');
+  el.className = 'over gpover'; el.setAttribute('role', 'dialog'); stage.append(el);
+  // Like the event cards: the backdrop reaches the window's edges and the screen sits in a 1440 by 900 box in its middle
+  const fitBox = () => {
+    const box = el.querySelector('.gpbox'); if (!box) return;
+    if (root.classList.contains('phone')) { el.style.inset = ''; box.style.scale = ''; return; }
+    const r = stage.getBoundingClientRect(), k = r.width / stage.offsetWidth || 1;
+    Object.assign(el.style, { left: -r.left / k + 'px', right: -(innerWidth - r.right) / k + 'px', top: -r.top / k + 'px', bottom: -(innerHeight - r.bottom) / k + 'px' });
+    box.style.scale = Math.min(1, el.clientWidth / 1440, el.clientHeight / 900);
+  };
+  addEventListener('resize', fitBox);
+  try {
+    for (;;) {
+      const plan = reshape(G, t, f), slots = slotsFor(f), men = slots.map((s, i) => plan.find((x) => x.i === i)?.p);
+      const kept = [...el.querySelectorAll('[data-scroll]')].map((n) => [n.dataset.scroll, n.scrollTop]);
+      el.innerHTML = `<div class="gpbox">${gpHtml({ T, slots, men, subs: bench(G, t), sel: st.sel, swap: false, foot: `<div class="gpfoot"><button class="ghost" data-v="back">Back</button><button class="gold" data-v="go" ${f === T.formation ? 'disabled' : ''}>Switch to ${f.replace(/ /g, '-')}</button></div><p class="gpnote">Switching uses the rest of your turn</p>` })}</div>`;
+      fillCrests(); fitBox(); kept.forEach(([n, y]) => { const q = el.querySelector(`[data-scroll="${n}"]`); if (q) q.scrollTop = y; });
+      const v = await clicked(el);
+      if (gpCommon(v, st)) continue;
+      if (v.startsWith('f:')) { f = v.slice(2); st.sel = null; continue; }
+      if (v.startsWith('p:')) { const x = v.slice(2); st.sel = st.sel === x ? null : x; continue; }
+      if (v === 'back') return false;
+      if (v === 'go') { reshape(G, t, f, true); return true; }
+    }
+  } finally { removeEventListener('resize', fitBox); el.remove(); }
 }
 
 /* ---------- match screen ---------- */
@@ -548,21 +588,6 @@ function formPick(v, cur) {
   return null;
 }
 const CORNERS = '<i class="wbc tl"></i><i class="wbc tr"></i><i class="wbc bl"></i><i class="wbc br"></i>';
-async function tactics(t) {
-  const T = G.teams[t];
-  let f = T.formation;
-  for (;;) {
-    const plan = reshape(G, t, f), W = 860, H = 500;
-    const v = await askOver(`<div class="box tactics" style="max-width:none;padding:28px 36px;gap:18px"><div class="row" style="justify-content:space-between;width:860px"><h2>${clLogo(40, 'vertical-align:-6px;margin-right:12px')}Tactics</h2>${formationPicker(f)}</div>
-      <div class="whiteboard" style="position:relative;width:${W}px;height:${H}px">${CORNERS}${BOARD_LINES(W - 24, H - 24)}${plan.map(({ p, s }) => { const c = boardSpot(s, W - 24, H - 24); return `<div class="wbman spot" style="left:${c.x}px;top:${c.y}px">${shirt(p.num, T.kit, 64)}<span>${esc(p.name)}</span></div>`; }).join('')}</div>
-      <p class="mut" style="margin:0">Your players move into the new shape, up or back with the ball. It uses the rest of your turn.</p>
-      <div class="row"><button class="ghost" data-v="back">Back</button><button class="gold" data-v="go" ${f === T.formation ? 'disabled' : ''}>Switch to ${f}</button></div></div>`);
-    const nf = formPick(v, f);
-    if (nf) { f = nf; continue; }
-    if (v === 'back') return false;
-    if (v === 'go') { reshape(G, t, f, true); return true; }
-  }
-}
 async function menu(back, reshaped = null) {
   const keep = stage.onclick; stage.onclick = null;
   const v = await askOver(`<div class="box"><h2>Paused</h2><div class="col" style="width:340px"><button class="gold" data-v="back">Keep playing</button>${reshaped ? '<button class="ghost" data-v="tactics">Tactics</button>' : ''}<button class="ghost" data-v="help">How to play</button><button class="ghost" data-v="night">${G.night ? 'Switch to day' : 'Switch to night'}</button><button class="ghost" data-v="sound">${sound ? 'Turn sound off' : 'Turn sound on'}</button><button class="ghost" data-v="quit">Save and quit</button></div></div>`);

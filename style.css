@@ -486,3 +486,12 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .phone .gprow { gap:8px; } .phone .gpsub { width:106px; height:92px; padding:6px; gap:2px; border-radius:10px; } .phone .gpsub svg { width:46px; height:auto; } .phone .gpsub b { font-size:22px; right:8px; } .phone .gpsub i { left:6px; top:6px; font-size:11px; line-height:16px; padding:0 5px; } .phone .gpsub span { font-size:14px; max-width:94px; }
 .phone .gpforms { grid-template-columns:repeat(2,1fr); gap:8px; } .phone .gpcard { padding:6px; gap:4px; border-radius:10px; } .phone .gpcard span { font-size:18px; }
 .phone .gpgo { margin-top:8px; min-height:48px; font-size:19px; }
+/* Tactics mid match: the game plan screen over the board, on the page background */
+#stage > .gpover { translate:none !important; background:transparent !important; box-shadow:none !important; display:block; overflow:hidden; }
+#stage:has(> .gpover) { background:transparent !important; } #stage:has(> .gpover) > :not(.gpover):not(.toast) { visibility:hidden; }
+.gpbox { position:absolute; left:50%; top:50%; width:1440px; height:900px; margin:-450px 0 0 -720px; }
+.phone .gpbox { inset:0; left:0; top:0; width:auto; height:auto; margin:0; }
+.gpfoot { display:flex; gap:14px; margin-top:18px; } .gpfoot button { flex:1; min-height:68px; font-size:22px; } .gpnote { margin:10px 0 0; text-align:center; color:rgba(255,255,255,.6); font-size:15px; }
+.phone .gpfoot { margin-top:8px; gap:8px; } .phone .gpfoot button { min-height:48px; font-size:17px; padding:0 10px; } .phone .gpnote { font-size:12px; margin-top:4px; }
+.phone .gptop > img { width:auto; height:40px; }
+.phone.pitch .gppitch { zoom:.9; } .phone .gpcard svg { max-height:62px; width:auto; } .phone.pitch .gpforms { grid-template-columns:repeat(3,1fr); }
