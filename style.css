@@ -410,3 +410,8 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .endcard { gap:18px !important; } .endcard .score { font-size:96px !important; } .endcard .row svg, .endcard .row img { max-height:150px; width:auto; }
 .statsbox { gap:14px; } .statsbox .mstats { background:rgba(255,255,255,.06); } .statsbox .mstats .srow { color:var(--ink); }
 .phone .mstats .srow { height:19px; font-size:12px; } .phone .mstats span { font-size:13px; } .phone .endcard .score { font-size:56px !important; } .phone .endcard .row svg, .phone .endcard .row img { max-height:80px; }
+.mstats { max-height:318px; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.35) transparent; padding:4px 0; }
+.mstats .srow { height:42px; flex:none; font-size:17px; padding:0 22px; } .mstats span { font-size:20px; }
+.statsbox .mstats { max-height:420px; }
+.phone .mstats { max-height:170px; } .phone .mstats .srow { height:30px; font-size:14px; } .phone .mstats span { font-size:15px; }
+.mstats { -webkit-mask-image:linear-gradient(180deg,#000 82%,transparent); mask-image:linear-gradient(180deg,#000 82%,transparent); } .mstats.end { -webkit-mask-image:none; mask-image:none; }

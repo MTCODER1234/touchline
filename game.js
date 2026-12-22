@@ -728,11 +728,13 @@ async function shootout() {
   await board(`${esc(G.teams[n(0) > n(1) ? 0 : 1].name)} win on penalties`, 'Continue');
   G.stage = 'result';
 }
+// The fade at the bottom of the stats goes once you have scrolled to the end
+document.addEventListener('scroll', (e) => { const el = e.target; if (el.classList?.contains('mstats')) el.classList.toggle('end', el.scrollTop + el.clientHeight >= el.scrollHeight - 2); }, true);
 // The match stats as rows: home number, what it is, away number, with a bar on the side that did more
 function statsTable(m) {
   const s = m.st || [{}, {}], v = (t, k) => s[t][k] || 0, own = v(0, 'own') + v(1, 'own') || 1;
   const rows = [['Possession %', (t) => Math.round((v(t, 'own') / own) * 100)], ['Shots', (t) => v(t, 'shots')], ['Shots on target', (t) => v(t, 'target')], ['Expected goals', (t) => v(t, 'xg').toFixed(1)], ['Passes', (t) => v(t, 'passes')], ['Pass accuracy %', (t) => (v(t, 'tried') ? Math.round((v(t, 'passes') / v(t, 'tried')) * 100) : 0)], ['Tackles', (t) => v(t, 'tackles')], ['Tackles won', (t) => v(t, 'won')], ['Interceptions', (t) => v(t, 'inter')], ['Saves', (t) => v(t, 'saves')], ['Fouls committed', (t) => v(t, 'fouls')], ['Offsides', (t) => v(t, 'offsides')], ['Corners', (t) => v(t, 'corners')], ['Free kicks', (t) => v(t, 'fks')], ['Penalty kicks', (t) => v(t, 'pens')]];
-  return `<div class="mstats">${rows.map(([label, f]) => { const a = f(0), b = f(1), more = +a > +b ? 0 : +b > +a ? 1 : -1; return `<div class="srow"><span class="${more === 0 ? 'lead l' : ''}">${a}</span><b>${label}</b><span class="${more === 1 ? 'lead r' : ''}">${b}</span></div>`; }).join('')}</div>`;
+  return `<div class="mstats" data-scroll="stats">${rows.map(([label, f]) => { const a = f(0), b = f(1), more = +a > +b ? 0 : +b > +a ? 1 : -1; return `<div class="srow"><span class="${more === 0 ? 'lead l' : ''}">${a}</span><b>${label}</b><span class="${more === 1 ? 'lead r' : ''}">${b}</span></div>`; }).join('')}</div>`;
 }
 async function result() {
   const m = G.match, pens = G.pens && G.pens.kicks.map((k) => k.filter(Boolean).length), s = pens || m.score, w = s[0] > s[1] ? 0 : 1, W = G.teams[w];
