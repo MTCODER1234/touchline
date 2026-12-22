@@ -232,7 +232,7 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
       const r = q.s * 0.2;
       ctx.fillStyle = 'rgba(4,16,10,.3)'; ctx.beginPath(); ctx.ellipse(f.x, f.y, r * 1.1, r * 0.35, 0, 0, 7); ctx.fill();
       if (!bSpr.img.complete) return;
-      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(fly ? clock * 12 : shuffle); ctx.drawImage(bSpr.img, -r, -r, 2 * r, 2 * r); ctx.restore();
+      drawBall3D(ctx, bSpr.img, q.x, q.y, r, fly ? clock * 12 : shuffle);
     } });
     items.push({ p: manAt, draw: () => drawMan(ctx, cam, me, manAt, 1.85, manTilt) });
     for (const m of wallMen) items.push({ p: m.p, draw: () => drawMan(ctx, cam, m.spr, v3(m.p.x, fly && fly.t > fly.time * 0.3 && !calm.matches ? Math.max(0, Math.sin(Math.min(1, (fly.t - fly.time * 0.3) / 0.5) * Math.PI)) * 0.45 : 0, m.p.z)) });
@@ -390,7 +390,7 @@ function saveShot({ shooter, keeper, kit, rivalKit, d, shoot, keep, level, wall 
       ctx.strokeStyle = o; ctx.lineWidth = 84; ctx.stroke(); ctx.strokeStyle = kit.c1; ctx.lineWidth = 74; ctx.stroke();
     }
     ctx.restore();
-    if (bSpr.img.complete) { ctx.save(); camT(); ctx.globalAlpha = ball.fade ?? 1; ctx.translate(ball.x, ball.y); ctx.rotate(ball.spin); ctx.drawImage(bSpr.img, -ball.r, -ball.r, 2 * ball.r, 2 * ball.r); ctx.restore(); }
+    if (bSpr.img.complete) { ctx.save(); camT(); ctx.globalAlpha = ball.fade ?? 1; drawBall3D(ctx, bSpr.img, ball.x, ball.y, ball.r, ball.spin); ctx.restore(); }
     if (f >= 1 && !result) {
       const gap = Math.hypot(pos.x - target.x, pos.y - target.y);
       result = wide ? 'wide' : gap < R ? 'saved' : 'goal';
@@ -438,7 +438,7 @@ function concede(fp, kit) {
       const hop = (k) => Math.max(0, Math.sin(t * (11 + k * 2) + k * 2)) * 3;
       scene.crowd.forEach((c, k) => ctx.drawImage(c, 0, 0, c.width, c.height * (scene.crowdH / box.h), box.x0, box.y0 - hop(k), box.w, scene.crowdH));
       drawNet3(ctx, cam, fly < 1 ? null : hit, t);
-      const ball = () => { const q = cam.project(P); if (q.z < NEAR || !bSpr.img.complete) return; const r = q.s * 0.17; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(t * 5); ctx.drawImage(bSpr.img, -r, -r, 2 * r, 2 * r); ctx.restore(); };
+      const ball = () => { const q = cam.project(P); if (q.z < NEAR || !bSpr.img.complete) return; drawBall3D(ctx, bSpr.img, q.x, q.y, q.s * 0.17, t * 5); };
       const gloves3 = () => { const q = cam.project(glove); if (q.z < NEAR || !gSpr.img.complete) return; const w = q.s * 0.95; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate((tilt * Math.PI) / 180); ctx.drawImage(gSpr.img, -w / 2, -w / 2, w, w); ctx.restore(); };
       ball(); drawPosts3(ctx, cam); gloves3();
       ctx.restore();

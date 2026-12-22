@@ -23,10 +23,13 @@ function fit() {
   scenery.className = stage.className; root.classList.toggle('shooting', !!stage.querySelector('#fp'));
   const scene = !!stage.querySelector('#fp, .event'), pitch = !scene && !!stage.querySelector('#pitch'), phone = small && !scene;
   for (const [name, on] of Object.entries({ small, phone, pitch: phone && pitch, upright: height > width })) root.classList.toggle(name, on);
-  const [w, h] = !phone ? [1440, 900] : pitch ? [1150, 552] : [900, 470], k = Math.min(width / w, height / h);
+  const desk = !phone && !scene && !!stage.querySelector('#pitch'), base = desk ? 1160 : 1440;
+  root.classList.toggle('desk', desk);
+  const [w, h] = !phone ? [base, 900] : pitch ? [1150, 552] : [900, 470], k = Math.min(width / w, height / h);
   // Menus and the board take the whole screen: the stage grows to the screen's shape, and fixed layouts sit in the middle of it
-  const grow = phone || !scene, W = grow ? width / k : 1440, H = grow ? height / k : 900;
-  stage.style.setProperty('--ox', phone || !grow ? '0px' : (W - 1440) / 2 + 'px'); stage.style.setProperty('--oy', phone || !grow ? '0px' : (H - 900) / 2 + 'px');
+  const grow = phone || !scene, W = grow ? width / k : base, H = grow ? height / k : 900;
+  stage.style.setProperty('--ox', phone || !grow ? '0px' : (W - base) / 2 + 'px'); stage.style.setProperty('--oy', phone || !grow ? '0px' : (H - 900) / 2 + 'px');
+  if (desk && boardE !== -1 && wideE() !== boardE && typeof refreshStadium === 'function') setTimeout(refreshStadium);
   Object.assign(stage.style, { width: W + 'px', height: H + 'px', transform: `translate(${left + (width - W * k) / 2}px, ${top + (height - H * k) / 2}px) scale(${k})` });
 }
 // The stadium for both shot views is built once per match and waits behind the board, so switching to a shot is instant
@@ -107,19 +110,50 @@ function boardNodes() {
   if (!boardEls || boardFor !== key) { const t = document.createElement('template'); t.innerHTML = key; boardEls = [...t.content.childNodes]; boardFor = key; }
   return boardEls;
 }
-let boardCache = '';
+// How much wider the stadium is drawn on each side so it reaches the edges of a wide screen (stage units, in steps of 20)
+function wideE() {
+  const r = safe.getBoundingClientRect(), small = Math.min(r.width, r.height) < 560;
+  if (small || !r.width) return 0;
+  const k = Math.min(r.width / 1160, r.height / 900);
+  return Math.max(0, Math.floor((r.width / k - 1160) / 2 / 20) * 20);
+}
+// The stadium with its side stands stretched outwards by E on the left and right: everything outside the pitch area is spread out,
+// so the top and bottom stands get longer and the side stands wider. The pitch, ads and everything on it stay where they are
+function widenStadium(s, E) {
+  if (!E) return s;
+  const k = 1 + E / 116, X = (x) => (x < 116 ? 116 - (116 - x) * k : x > 1044 ? 1044 + (x - 1044) * k : x), n = (v) => +(+v).toFixed(1);
+  const path = (d) => d.replace(/([MLHVQTZ])([^MLHVQTZ]*)/g, (all, cmd, args) => {
+    const v = args.trim() ? args.trim().split(/[\s,]+/).map(Number) : [];
+    if (cmd === 'H') return 'H' + v.map((x) => n(X(x))).join(' ');
+    if (cmd === 'V' || cmd === 'Z') return all;
+    return cmd + v.map((x, i) => (i % 2 ? x : n(X(x)))).join(' ');
+  });
+  const cut = s.indexOf('<rect x="116" y="106" width="928"'), start = s.indexOf('</defs>') + 7;
+  let head = s.slice(start, cut);
+  head = head.replace(/ d="([^"]*)"/g, (a, d) => ` d="${path(d)}"`)
+    .replace(/<rect x="(-?[\d.]+)"( y="[\d.]+")? width="([\d.]+)"/g, (a, x, y, w) => { const x0 = X(+x), x1 = X(+x + +w); return `<rect x="${n(x0)}"${y || ''} width="${n(x1 - x0)}"`; })
+    .replace(/<rect width="1160" height="900"/, `<rect x="${-E}" width="${1160 + 2 * E}" height="900"`)
+    .replace(/<circle cx="([\d.]+)"/g, (a, x) => `<circle cx="${n(X(+x))}"`);
+  // more roof lights along the longer top and bottom edges
+  for (let x = 20; x > 20 - E; x -= 110) head = head.replace('<path d="M580.0', `<rect x="${x}" y="5" width="46" height="9" rx="4" fill="#FFFBE0"></rect><rect x="${x}" y="886" width="46" height="9" rx="4" fill="#FFFBE0"></rect><rect x="${1114 - x}" y="5" width="46" height="9" rx="4" fill="#FFFBE0"></rect><rect x="${1114 - x}" y="886" width="46" height="9" rx="4" fill="#FFFBE0"></rect><path d="M580.0`);
+  const top = s.slice(0, start).replace('width="1160" height="900" viewBox="0 0 1160 900" style="position:absolute;inset:0"', `width="${1160 + 2 * E}" height="900" viewBox="${-E} 0 ${1160 + 2 * E} 900" style="position:absolute;left:${-E}px;top:0"`);
+  return top + head + s.slice(cut);
+}
+let boardCache = '', boardE = -1;
 function boardArt() {
-  if (boardCache) return boardCache;
-  const s = ART.stadium, open = s.slice(0, s.indexOf('>') + 1), defsEnd = s.indexOf('</defs>');
+  const E = wideE();
+  if (boardCache && boardE === E) return boardCache;
+  boardE = E;
+  const s = widenStadium(ART.stadium, E), open = s.slice(0, s.indexOf('>') + 1), defsEnd = s.indexOf('</defs>');
   let defs = s.slice(s.indexOf('<defs>') + 6, defsEnd); const body = s.slice(defsEnd + 7, -6);
   const [still, ...moving] = splitCrowd(defs); defs = still;
   // The rings of seats, each tier without the one inside it, so the bouncing fans stay in their own tier
-  const tiers = [...body.matchAll(/<path d="(M580\.0 \d+H\d+[^"]*)" fill="url\(#(\w+)\)"><\/path>/g)].map((m) => [m[1], m[2]]);
+  const tiers = [...body.matchAll(/<path d="(M580\.0 \d+H-?[\d.]+[^"]*)" fill="url\(#(\w+)\)"><\/path>/g)].map((m) => [m[1], m[2]]);
   const inner = { h: 'M580 106H140Q116 106 116 130V770Q116 794 140 794H580Z', a: 'M580 106H1020Q1044 106 1044 130V770Q1044 794 1020 794H580Z' };
   const holeOf = (i) => (i + 2 < tiers.length ? tiers[i + 2][0] : inner[tiers[i][1][0]]);
   const layer = (k) => `${open.replace('style="', `class="fans f${k}" style="`)}<defs>${moving[k]}</defs>${tiers.map(([d, id], i) => `<path fill-rule="evenodd" d="${d}${holeOf(i)}" fill="url(#m${k}${id})"/>`).join('')}</svg>`;
   // The white lines between the tiers go on top, so a bouncing head never covers them
-  const lines = body.match(/<rect x="\d+" y="\d+" width="\d+" height="\d+" rx="\d+" fill="none" stroke="#FFFFFF" stroke-width="6"><\/rect>/g);
+  const lines = body.match(/<rect x="-?[\d.]+" y="\d+" width="[\d.]+" height="\d+" rx="\d+" fill="none" stroke="#FFFFFF" stroke-width="6"><\/rect>/g);
   const cut = body.indexOf('<g stroke="#FFFFFF" stroke-width="4"');
   const below = lines.reduce((b, l) => b.replace(l, ''), body.slice(0, cut)), above = lines.join('') + body.slice(cut);
   // Ad boards: the six along the top, used for every strip
@@ -177,7 +211,7 @@ let realCrests = false;
 // so they are ready before any screen needs them instead of popping in late
 const crestStore = [];
 function preloadCrests() {
-  const files = [...Object.keys(CREST_RATIO), 'ucl-logo-white', 'ucl-logo-dark', 'ucl-trophy-light', 'ucl-trophy-dark'];
+  const files = [...Object.keys(CREST_RATIO), 'ucl-logo-white', 'ucl-logo-dark', 'ucl-trophy-light', 'ucl-trophy-dark', 'ball', 'ball-cl'];
   files.forEach((f, i) => setTimeout(() => { const im = new Image(); im.decoding = 'async'; im.src = `crests/${f}.png`; im.decode?.().catch(() => {}); crestStore.push(im); }, i * 15));
 }
 const crestProbe = new Image(); crestProbe.onload = () => { realCrests = true; preloadCrests(); }; crestProbe.src = 'crests/real-madrid.png';

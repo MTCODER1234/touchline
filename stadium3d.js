@@ -93,7 +93,20 @@ function crestSprite(b) {
   return sprite('crest' + JSON.stringify(b), `<svg width="220" height="256" viewBox="-5 -4 110 128">${crestInner(b)}</svg>`);
 }
 const manSprite = (num, kit) => sprite(`man${num}${JSON.stringify(kit)}`, floatFig(200, num, kit));
-const ballSprite = () => sprite('ball', ballSvg(120));
+// The match ball: your own ball pictures from the crests folder (the star ball for Champions League games), or the drawn one
+const ballFile = () => (realCrests ? (G?.cup ? 'crests/ball-cl.png' : 'crests/ball.png') : null);
+const ballSprite = () => { const f = ballFile(); return sprite('ball' + (f || ''), ballSvg(120), f); };
+// Draws the ball as a round 3D ball: the picture spins inside a circle, with light on the top left and shade round the edge
+function drawBall3D(c, img, x, y, r, spin) {
+  if (r < 0.5) return;
+  c.save(); c.translate(x, y);
+  c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.clip();
+  c.rotate(spin); c.drawImage(img, -r * 1.02, -r * 1.02, r * 2.04, r * 2.04); c.rotate(-spin);
+  const shade = c.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
+  shade.addColorStop(0, 'rgba(255,255,255,.38)'); shade.addColorStop(0.35, 'rgba(255,255,255,0)'); shade.addColorStop(0.75, 'rgba(0,0,0,.12)'); shade.addColorStop(1, 'rgba(0,0,0,.5)');
+  c.fillStyle = shade; c.fillRect(-r, -r, r * 2, r * 2);
+  c.restore();
+}
 const glovesSprite = (kit) => sprite(`gloves${JSON.stringify(kit)}`, gloves(kit));
 
 /* The stadium, drawn once per shot into pictures that are reused every frame:

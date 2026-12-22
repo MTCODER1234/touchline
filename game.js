@@ -267,27 +267,37 @@ function dip() {
 function matchScreen() {
   const back = !!stage.querySelector('#fp'), m = G.match, small = (t) => (G.teams[t].name.length > 12 ? 'style="font-size:24px"' : '');
   stage.innerHTML = `<div class="board">${crest(G.teams[0].badge, 56)}<span class="big" ${small(0)}>${esc(G.teams[0].name)}</span><b class="big" style="background:var(--h1);color:${pale(G.teams[0].kit.c1) ? '#10223F' : '#fff'}">${m.score[0]}</b><time class="big" id="clock"></time><b class="big" style="background:var(--a1);color:${pale(G.teams[1].kit.c1) ? '#10223F' : '#fff'}">${m.score[1]}</b><span class="big" ${small(1)}>${esc(G.teams[1].name)}</span>${crest(G.teams[1].badge, 56)}${[0, 1].map((t) => { const by = {}; m.scorers.filter((s) => s.t === t).forEach((s) => (by[s.name] ||= []).push(`${s.min}’`)); const list = Object.entries(by).map(([n, mins]) => `${esc(n)} ${mins.join(', ')}`).join(' · '); return list ? `<div class="goals g${t}" title="${list}">${list}</div>` : ''; }).join('')}${m.agg || (G.cup && nextGame(G.cup)?.leg === 2) ? `<div class="agg">Aggregate <strong>${m.score[0] + m.before[0]} : ${m.score[1] + m.before[1]}</strong></div>` : ''}</div>
-    <div id="pitch" style="left:${PX}px;top:${PY}px;width:816px;height:528px">${ART.pitch}<div id="cells"></div>${all(G).filter((p) => p.on).map((p) => `<button class="piece" data-p="${p.id}" id="${p.id}">${fig(46, p.num, G.teams[teamOf(G, p)].kit, p.role === 'GK')}<span>${esc(p.name)}</span></button>`).join('')}<div id="ball">${ballSvg(18)}</div></div>${dugout(0)}${dugout(1)}${ART.lights}
+    <div id="pitch" style="left:${PX}px;top:${PY}px;width:816px;height:528px">${ART.pitch}<div id="cells"></div>${all(G).filter((p) => p.on).map((p) => `<button class="piece" data-p="${p.id}" id="${p.id}">${fig(46, p.num, G.teams[teamOf(G, p)].kit, p.role === 'GK')}<span>${esc(p.name)}</span></button>`).join('')}<div id="ball">${ballFile() ? `<img src="${ballFile()}" width="18" height="18" alt="" style="display:block;border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.5)">` : ballSvg(18)}</div></div>${dugout(0)}${dugout(1)}${ART.lights}
     <button class="corner" style="right:auto;left:16px" data-a="menu">Menu</button><div class="aside" id="side"></div>`;
   stage.prepend(...boardNodes()); // the stadium is built once and moved back in, not rebuilt
-  stage.querySelector('#pitch').insertAdjacentHTML('beforebegin', standFlags());
+    stage.querySelector('#pitch').insertAdjacentHTML('beforebegin', standFlags());
   fillCrests(); sync();
   if (back && !calm.matches) dip();
 }
 // Fans' flags with the club crests, in the stands round the board: each end for its own club, both along the bottom
+// The screen got wider or narrower: swap in a stadium drawn to the new width, with its flags
+function refreshStadium() {
+  if (!stage.querySelector('#pitch') || stage.querySelector('#fp, .event')) return;
+  boardEls?.forEach((el) => el.remove());
+  stage.prepend(...boardNodes());
+  stage.querySelector('.flags')?.remove(); stage.querySelector('#pitch').insertAdjacentHTML('beforebegin', standFlags()); fillCrests();
+}
 function standFlags() {
+  const E = boardE > 0 ? boardE : 0;
   const F = (t, x, y, side, k) => `<div class="sflag ${side}" style="left:${x}px;top:${y}px;--c1:${G.teams[t].kit.c1};--c2:${G.teams[t].kit.c2};animation-delay:-${(Math.round(k * 3.7) % 30) / 10}s"><svg data-crest="${t}" width="34" height="40" aria-hidden="true"></svg></div>`;
   let k = 0, out = '';
-  for (const y of [178, 338, 498, 658]) { out += F(0, 52, y - 30, 'v', k++); out += F(1, 1052, y, 'v', k++); }
+  // Columns of flags spread across each side stand, fewer and staggered when the stand is wider
+  const cols = Math.max(1, Math.round((116 + E) / 170)), col = (i) => 116 - ((i + 0.5) * (116 + E)) / cols;
+  for (let i = 0; i < cols; i++) for (const [r, y] of [178, 338, 498, 658].entries()) if (cols === 1 || (r + i) % 2 === 0) { const c = col(i); out += F(0, c - 23, y - 30, 'v', k++); out += F(1, 1160 - c - 23, y, 'v', k++); }
   for (const x of [176, 316, 456]) out += F(0, x, 812, '', k++);
   for (const x of [636, 776, 916]) out += F(1, x, 812, '', k++);
   out += F(0, 136, 26, '', k++) + F(1, 956, 26, '', k++);
   const name = (t, cx, rot) => `<div class="sname" style="left:${cx - 280}px;top:${437}px;transform:rotate(${rot}deg);--c1:${G.teams[t].kit.c1};--c2:${G.teams[t].kit.c2}">${esc(G.teams[t].name)}</div>`;
   // Smaller club flags on poles, waved between the big ones
   const P = (t, x, y) => `<div class="pflag" style="left:${x}px;top:${y}px;--c1:${G.teams[t].kit.c1};--c2:${G.teams[t].kit.c2};animation-delay:-${(Math.round(k++ * 2.9) % 16) / 10}s"><i><svg data-crest="${t}" width="14" height="17" aria-hidden="true"></svg></i></div>`;
-  for (const y of [100, 236, 396, 556, 716]) out += P(0, 70, y) + P(1, 1062, y + 30);
+  for (let i = 0; i < cols; i++) for (const [r, y] of [100, 236, 396, 556, 716].entries()) if (cols === 1 || (r + i) % 2 === 1) { const c = col(i); out += P(0, c - 4, y) + P(1, 1160 - c - 4, y + 30); }
   for (const x of [262, 402, 556, 722, 862, 1002]) out += P(x < 600 ? 0 : 1, x, 796);
-  return `<div class="flags" aria-hidden="true">${name(0, 34, -90)}${name(1, 1126, 90)}${out}</div>`;
+  return `<div class="flags" aria-hidden="true">${name(0, 116 - 82 * (1 + E / 116), -90)}${name(1, 1044 + 82 * (1 + E / 116), 90)}${out}</div>`;
 }
 const tone = (n) => (n >= 0.65 ? 'g' : n >= 0.35 ? 'y' : 'r');
 function sync() {
@@ -313,7 +323,9 @@ function sync() {
   ball.style.left = o.x * C + 31 + 'px'; ball.style.top = o.y * C + 18 + 'px'; ball.style.zIndex = 20;
   const cells = sel && ui.mode === 'move' && m.actions > 0 && !isBot() ? reach(G, sel) : [];
   document.getElementById('cells').innerHTML = cells.map((c) => `<button class="cell" data-c="${c.x},${c.y}" style="left:${c.x * C}px;top:${c.y * C}px" aria-label="Move to column ${c.x + 1}, row ${c.y + 1}"></button>`).join('');
-  document.getElementById('side').innerHTML = panel(sel, o);
+  const side = document.getElementById('side');
+  side.innerHTML = root.classList.contains('phone') ? panel(sel, o) : hud(sel, o);
+  if (!root.classList.contains('phone')) placeMenu(sel);
   root.dataset.side = t; root.classList.toggle('subbing', ui.mode === 'sub');
 }
 function panel(p, o) {
@@ -334,6 +346,34 @@ function panel(p, o) {
     if (ui.mode === 'sub') body += `<p class="mut">Choose who comes on from your dugout.</p>`;
   }
   return `<div class="row" style="justify-content:space-between"><span class="row" style="gap:5px" role="img" aria-label="${n} actions left">${pips}</span><span style="white-space:nowrap">Turn ${m.turn} of ${m.length || TURNS}</span></div>${body}<p class="log" aria-live="polite" style="margin-top:auto">${esc(note)}</p>${evHtml}${isBot() ? '' : '<div class="row" style="gap:10px"><button class="ghost" data-a="tactics" style="flex:1;padding:0 12px">Tactics</button><button class="ghost" data-a="end" style="flex:1.5">End turn</button></div>'}`;
+}
+
+// The board's controls on computers, laid over the stadium instead of in a side panel
+function hud(p, o) {
+  const m = G.match, n = m.actions, total = Math.max(ACTIONS, n), ev = m.active && m.active.until >= m.turn && (m.active.kind !== 'var' || m.varCheck) ? m.active : null;
+  const pips = [...Array(total)].map((_, i) => `<i class="pip ${i < n ? 'on' : ''}"></i>`).join('');
+  const who = isBot() ? `<b>${esc(G.teams[me()].name)}</b> are playing their turn` : !p ? '<b>Your turn.</b> Select one of your players.' : '';
+  let menu = '';
+  if (p && !isBot()) {
+    const list = (p.role === 'GK' ? [['Keeping', 'keep'], ['Passing', 'pass'], ['Pace', 'pace']] : [['Pace', 'pace'], ['Passing', 'pass'], ['Shooting', 'shoot'], ['Defending', 'def']]).map(([l, k]) => { const v = stat(G, p, k); return `<span><b style="color:${v > p[k] ? '#3BD16F' : v < p[k] ? 'var(--hot)' : 'inherit'}">${v}</b>${l}</span>`; }).join('');
+    const has = p === o, out = isOut(G, p), act = (mode, label, hint, ok) => `<button class="act ${ui.mode === mode ? 'on' : ''}" data-a="${mode}" aria-pressed="${ui.mode === mode}" ${ok && n > 0 ? '' : 'disabled'}>${label}<small>${hint}</small></button>`;
+    let extra = '';
+    if (ui.mode === 'shoot') extra = `<div class="odds"><span>${isFree(G, p) ? 'Over the wall' : 'Shot on goal'}</span><b>${pct(shotOdds(G, p, me()))}</b></div><button class="gold" data-a="fire">Take the shot</button>`;
+    if (ui.mode === 'pass') extra = '<p>Choose a teammate.</p>';
+    if (ui.mode === 'lob') extra = `<p>Choose a teammate at least ${LOB_MIN} squares away.</p>`;
+    if (ui.mode === 'sub') extra = '<p>Choose who comes on from your dugout.</p>';
+    menu = `<div class="pmenu" id="pmenu"><div class="ph"><b>${esc(p.name)}</b><b class="r">${p.r}</b></div><div class="pr">${POS[p.role]}${p.role !== p.pos ? ', out of position' : ''}</div><div class="ps">${list}</div>
+      <div class="pa">${out ? '<p>He is out for this turn.</p>' : ''}${act('move', 'Move', m.mustPass === me() ? 'Pass it first' : p.moved ? 'No runs left' : isHeld(G, p) ? 'Marked' : `${speed(G, p)} squares, ${RUNS - (p.runs || 0)} left`, m.mustPass !== me() && !p.moved && !out && !isHeld(G, p))}${has ? act('pass', 'Pass', 'Along the ground', !out) + act('lob', 'Long ball', 'Over the top', !out) + act('shoot', isFree(G, p) ? 'Free kick' : 'Shoot', `${goalDist(p, me())} squares out`, !out && p.role !== 'GK') : act('tackle', 'Tackle', p.tackled ? 'Tried' : '', canTackle(G, p))}${act('sub', 'Sub', `${m.subs[me()]} left`, m.subs[me()] > 0 && bench(G, me()).length && p.role !== 'GK')}</div>${extra}</div>`;
+  }
+  const evHtml = ev ? `<div class="hev"><svg width="46" height="34" viewBox="30 0 240 178" aria-hidden="true">${ART.events[ev.kind]}</svg><span><b>${EVENTS[ev.kind][0]}</b> ${ev.kind === 'var' ? 'until the next goal' : ev.until === m.turn ? 'this turn' : `${ev.until - m.turn + 1} turns left`}</span></div>` : '';
+  return `${menu}<div class="hudturn"><div class="hrow"><span class="row" style="gap:5px" role="img" aria-label="${n} actions left">${pips}</span><span>${n} action${n === 1 ? '' : 's'} left, turn ${m.turn} of ${m.length || TURNS}</span></div>${who ? `<p>${who}</p>` : ''}<p class="log" aria-live="polite">${esc(note)}</p>${evHtml}</div>${isBot() ? '' : '<div class="hudbtns"><button class="ghost" data-a="tactics">Tactics</button><button class="ghost end" data-a="end">End turn</button></div>'}`;
+}
+// Puts the player's menu beside him, on whichever side has more room, kept inside the pitch
+function placeMenu(p) {
+  const el = document.getElementById('pmenu'); if (!el || !p) return;
+  const right = p.x < 9, h = el.offsetHeight, x = PX + p.x * C + (right ? C + 14 : -14 - el.offsetWidth);
+  const y = Math.max(PY - 20, Math.min(PY + 528 - h + 20, PY + p.y * C - 30));
+  el.style.left = `calc(var(--ox) + ${x}px)`; el.style.top = `calc(var(--oy) + ${y}px)`; el.classList.toggle('flip', !right);
 }
 
 /* ---------- a player's turn ---------- */
