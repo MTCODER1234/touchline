@@ -227,22 +227,58 @@ async function lineup() {
   }
   startMatch(G); if (G.cup) Object.assign(G.match, cupMatch(G.cup)); beginTurn(G); G.stage = 'match'; G.fresh = true;
 }
+// The line-up page: a game plan screen with a Squad tab and a Formations tab on the left, and the chosen player, or the club crest, on the right
+const GP_W = 740, GP_H = 480;
+// Where a slot sits on the upright pitch, with the team attacking up the screen
+const gpSpot = (s, w = GP_W, h = GP_H) => ({ x: Math.round(((s.y + 0.5) / 11) * w), y: Math.round(s.role === 'GK' ? h * 0.87 : h * 0.11 + (1 - (s.x + 0.5) / 8.2) * h * 0.78) });
+// Short position names for each slot, worked out from where it stands in the shape
+function slotLabel(s, slots) {
+  if (s.role === 'GK') return 'GK';
+  const line = slots.filter((q) => q.role === s.role && q.x === s.x), n = line.length, wide = s.y <= 1 || s.y >= 9, side = s.y < 5 ? 'L' : 'R';
+  if (s.role === 'DEF') return n >= 4 && wide ? side + (n === 5 ? 'WB' : 'B') : 'CB';
+  if (s.role === 'MID') return s.x <= 3 ? 'CDM' : s.x >= 6 ? 'CAM' : n >= 4 && wide ? side + 'M' : s.x === 4 && n <= 2 ? 'CDM' : 'CM';
+  return s.x <= 6 ? (n >= 2 ? 'CF' : 'CAM') : n === 3 && s.y !== 5 ? side + 'W' : 'ST';
+}
+const GP_LINES = `<svg width="${GP_W}" height="${GP_H}" viewBox="0 0 ${GP_W} ${GP_H}" style="position:absolute;inset:0" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.2)" stroke-width="2"><rect x="1" y="1" width="${GP_W - 2}" height="${GP_H - 2}" rx="6"/><path d="M${GP_W * 0.21} ${GP_H}V${GP_H * 0.73}H${GP_W * 0.79}V${GP_H}M${GP_W * 0.37} ${GP_H}V${GP_H * 0.89}H${GP_W * 0.63}V${GP_H}"/><path d="M${GP_W * 0.4} ${GP_H * 0.73}A${GP_W * 0.1} ${GP_W * 0.1} 0 0 1 ${GP_W * 0.6} ${GP_H * 0.73}"/><path d="M${GP_W * 0.36} 1A${GP_W * 0.14} ${GP_W * 0.14} 0 0 0 ${GP_W * 0.64} 1"/></g><circle cx="${GP_W / 2}" cy="${GP_H * 0.8}" r="3" fill="rgba(255,255,255,.25)"/></svg>`;
+const gpBar = (v) => (v >= 80 ? '#3DDC84' : v >= 65 ? '#FFC93C' : v >= 50 ? '#FF8A3D' : '#FF4D5E');
+// A little upright diagram of a shape, for the formation cards
+const gpThumb = (k) => `<svg width="150" height="96" viewBox="0 0 150 96" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.5"><rect x="1" y="1" width="148" height="94" rx="4"/><path d="M38 95V72H112V95M55 1A20 20 0 0 0 95 1"/></g>${slotsFor(k).map((s) => { const c = gpSpot(s, 150, 96); return `<circle cx="${c.x}" cy="${c.y}" r="5" fill="${s.role === 'GK' ? '#FFD23F' : '#fff'}"/>`; }).join('')}</svg>`;
+let gpTab = 'squad';
 async function pickLineup(T) {
-  let sel = null;
+  let sel = null; gpTab = 'squad'; formsOpen = false;
   for (;;) {
-    const slots = slotsFor(T.formation), who = (id) => T.squad.find((p) => p.id === id), subs = T.squad.filter((p) => !T.line.includes(p.id)), C = 62;
-    const man = (p, s) => `<button data-v="p:${p.id}" aria-pressed="${sel === p.id}" aria-label="${esc(p.name)}, ${POS[p.pos]}, rated ${p.r}" style="display:flex;flex-direction:column;align-items:center;width:100px;border-radius:10px;${sel === p.id ? 'background:rgba(255,210,63,.55)' : ''}">${fig(62, p.num, T.kit, (s ? s.role : p.pos) === 'GK')}<span style="font:700 17px/20px var(--big);color:#fff;background:#10223F;border-radius:4px;padding:0 6px;white-space:nowrap">${esc(p.name)} ${p.r}</span>${s && s.role !== p.pos ? '<span style="background:#B4231A;color:#fff;border-radius:4px;font-size:13px;font-weight:600;padding:0 5px;margin-top:2px">Down 15</span>' : ''}</button>`;
-    const v = await ask(`<div class="page setup" style="padding:32px 48px"><div class="row" style="justify-content:space-between"><div class="row">${crest(T.badge, 72)}<h1>${esc(T.name)}</h1></div>${clLogo(70, 'position:absolute;left:50%;top:28px;transform:translateX(-50%)')}${formationPicker(T.formation)}</div>
-      <div class="row lineup" style="gap:28px;align-items:stretch"><div class="half whiteboard" style="position:relative;width:960px;height:600px;flex:none">${CORNERS}${BOARD_LINES(936, 576)}
-        ${slots.map((s, i) => { const c = boardSpot(s, 936, 576); return `<div class="spot" style="left:${c.x}px;top:${c.y}px">${man(who(T.line[i]), s)}</div>`; }).join('')}</div>
-        <div class="sheet col grow benchbox" data-scroll="bench" style="padding:22px;min-width:0"><h2 style="font-size:34px">Bench</h2><div class="row men" style="justify-content:space-between;align-items:flex-start;gap:4px">${subs.map((p) => man(p)).join('')}</div><p class="mut">${sel ? 'Now choose who to swap him with.' : 'Select two players to swap them.'} Anyone out of position loses 15 from every stat.</p>${sel ? `<h3 style="font-size:30px;margin-top:8px">${esc(who(sel).name)}</h3><span class="mut">${POS[who(sel).pos]}</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">${statHtml(statList(who(sel)))}</div>` : ''}<button class="gold" style="margin-top:auto" data-v="go">Kick off</button></div></div></div>`);
-    const nf = formPick(v, T.formation);
-    if (nf) { if (nf !== T.formation) { T.formation = nf; autoPick(T); sel = null; } continue; }
+    const slots = slotsFor(T.formation), who = (id) => T.squad.find((p) => p.id === id), subs = T.squad.filter((p) => !T.line.includes(p.id));
+    const at = (p) => { const i = T.line.indexOf(p.id); return i < 0 ? null : slots[i]; };
+    const off = (p, s) => s && s.role !== p.pos;
+    // A player on the pitch: just his shirt, his rating and his name
+    const man = (p, s) => `<button class="gpman${sel === p.id ? ' on' : ''}${off(p, s) ? ' off' : ''}" data-v="p:${p.id}" aria-pressed="${sel === p.id}" aria-label="${esc(p.name)}, ${POS[p.pos]}, rated ${p.r}${off(p, s) ? ', out of position' : ''}">${shirt(p.num, T.kit, 72)}<b>${p.r}</b><span>${esc(p.name)}</span></button>`;
+    const pitch = slots.map((s, i) => { const c = gpSpot(s), p = who(T.line[i]); return `<div class="gpspot" style="left:${c.x}px;top:${c.y}px">${gpTab === 'squad' ? man(p, s) : `<div class="gpform">${shirt(p.num, T.kit, 52)}<span>${slotLabel(s, slots)}</span></div>`}</div>`; }).join('');
+    const subCard = (p) => `<button class="gpsub${sel === p.id ? ' on' : ''}" data-v="p:${p.id}" aria-pressed="${sel === p.id}" aria-label="${esc(p.name)} on the bench, ${POS[p.pos]}, rated ${p.r}"><i style="background:${POS_COLOUR[p.pos]}">${p.pos}</i><b>${p.r}</b>${shirt(p.num, T.kit, 70)}<span>${esc(p.name)}</span></button>`;
+    const forms = Object.keys(FORMATIONS).map((k) => `<button class="gpcard${k === T.formation ? ' on' : ''}" data-v="f:${k}" aria-pressed="${k === T.formation}"><span>${k.replace(/ /g, '-')}</span>${gpThumb(k)}</button>`).join('');
+    // The bench or the shapes: under the pitch, or on the right on a phone
+    const bottom = (k) => (gpTab === 'squad' ? `<h3>Substitutes</h3><div class="gprow" data-scroll="subs${k}">${subs.map(subCard).join('') || '<p class="gpnone">No one on the bench</p>'}</div>` : `<h3>Formations</h3><div class="gpforms" data-scroll="forms${k}">${forms}</div>`);
+    const left = `<div class="gpleft"><div class="gptabs" role="tablist"><button role="tab" data-v="tab:squad" aria-selected="${gpTab === 'squad'}" class="${gpTab === 'squad' ? 'on' : ''}">Squad</button><button role="tab" data-v="tab:form" aria-selected="${gpTab === 'form'}" class="${gpTab === 'form' ? 'on' : ''}">Formations</button><em>${T.formation.replace(/ /g, '-')}</em></div>
+      <div class="gppitch">${GP_LINES}${pitch}</div>
+      ${bottom('')}</div>`;
+    // The right side: the chosen player, or the club crest when nobody is chosen
+    let right;
+    if (sel) {
+      const p = who(sel), s = at(p), stats = statList(p);
+      right = `<div class="gpme"><div class="gptop">${shirt(p.num, T.kit, 150)}<div><div class="gpr">${p.r}</div><div class="gppos">${s ? slotLabel(s, slots) : 'Sub'} <small>${POS[p.pos]}</small></div></div></div><h2>${esc(p.name)}</h2>
+        ${off(p, s) ? `<p class="gpwarn">Out of position: every stat down 15</p>` : ''}<div class="gpstats">${stats.map(([l, v]) => `<div><span>${l}</span><i><u style="width:${v}%;background:${gpBar(v)}"></u></i><b>${v}</b></div>`).join('')}</div>
+        <p class="gphint">${s ? 'Choose another player to swap him with.' : 'Choose a player on the pitch to bring him on for.'} Tap him again to put him back.</p></div>`;
+    } else right = `<div class="gpclub">${clLogo(64, 'display:block;margin-bottom:8px')}${crest(T.badge, 250)}<h2>${esc(T.name)}</h2><p>${gpTab === 'squad' ? 'Tap a player to see him, then another to swap them.' : 'Pick a shape. Your best players fill it.'}</p></div>`;
+    const v = await ask(`<div class="page gameplan">${left}<div class="gpright">${right}<div class="gpbottom">${bottom('2')}</div><button class="gold gpgo" data-v="go">Kick off</button></div></div>`);
+    if (v.startsWith('tab:')) { gpTab = v.slice(4); sel = null; continue; }
+    if (v.startsWith('f:')) { const nf = v.slice(2); if (nf !== T.formation) { T.formation = nf; autoPick(T); } sel = null; continue; }
     const [k, x] = v.split(':');
     if (k === 'go') return;
     if (k === 'p') {
-      if (!sel) sel = x; else {
+      if (!sel) sel = x;
+      else if (sel === x) sel = null;
+      else {
         const a = T.line.indexOf(sel), b = T.line.indexOf(x);
+        if (a < 0 && b < 0) { sel = x; continue; } // two subs: just look at the other one
         if (a >= 0) T.line[a] = x; if (b >= 0) T.line[b] = sel;
         sel = null;
       }
@@ -518,7 +554,7 @@ async function tactics(t) {
   for (;;) {
     const plan = reshape(G, t, f), W = 860, H = 500;
     const v = await askOver(`<div class="box tactics" style="max-width:none;padding:28px 36px;gap:18px"><div class="row" style="justify-content:space-between;width:860px"><h2>${clLogo(40, 'vertical-align:-6px;margin-right:12px')}Tactics</h2>${formationPicker(f)}</div>
-      <div class="whiteboard" style="position:relative;width:${W}px;height:${H}px">${CORNERS}${BOARD_LINES(W - 24, H - 24)}${plan.map(({ p, s }) => { const c = boardSpot(s, W - 24, H - 24); return `<div class="wbman spot" style="left:${c.x}px;top:${c.y}px">${fig(52, p.num, T.kit, s.role === 'GK')}<span>${esc(p.name)}</span></div>`; }).join('')}</div>
+      <div class="whiteboard" style="position:relative;width:${W}px;height:${H}px">${CORNERS}${BOARD_LINES(W - 24, H - 24)}${plan.map(({ p, s }) => { const c = boardSpot(s, W - 24, H - 24); return `<div class="wbman spot" style="left:${c.x}px;top:${c.y}px">${shirt(p.num, T.kit, 64)}<span>${esc(p.name)}</span></div>`; }).join('')}</div>
       <p class="mut" style="margin:0">Your players move into the new shape, up or back with the ball. It uses the rest of your turn.</p>
       <div class="row"><button class="ghost" data-v="back">Back</button><button class="gold" data-v="go" ${f === T.formation ? 'disabled' : ''}>Switch to ${f}</button></div></div>`);
     const nf = formPick(v, f);

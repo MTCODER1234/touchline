@@ -427,3 +427,62 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 #stage:has(> .event) { background:transparent !important; } #stage:has(> .event) > :not(.event):not(.toast) { visibility:hidden; }
 .event > svg { width:100%; height:100%; } .evbox { position:absolute; left:50%; top:50%; width:1440px; height:900px; margin:-450px 0 0 -720px; }
 .ev footer { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:46px; }
+/* Line-up: the game plan screen */
+.gameplan { position:absolute; inset:0; padding:36px 40px; display:flex; flex-direction:row; gap:28px; color:#fff; }
+.gpleft, .gpright { background:rgba(8,12,46,.78); border:1px solid rgba(255,255,255,.1); border-radius:20px; box-shadow:0 20px 50px rgba(0,0,0,.35); }
+.gpleft { width:800px; flex:none; display:flex; flex-direction:column; padding:0 30px 22px; overflow:hidden; }
+.gptabs { display:flex; align-items:stretch; gap:6px; margin:0 -30px 18px; padding:0 30px; background:rgba(255,255,255,.06); border-bottom:1px solid rgba(255,255,255,.08); }
+.gptabs button { position:relative; padding:16px 20px 14px; font:800 30px/1 var(--big); letter-spacing:1px; text-transform:uppercase; color:rgba(255,255,255,.75); }
+.gptabs button:hover { color:#fff; } .gptabs button.on { color:var(--sun); } .gptabs button.on::after { content:''; position:absolute; left:14px; right:14px; bottom:0; height:4px; border-radius:2px; background:var(--btn); }
+.gptabs em { margin-left:auto; align-self:center; font:800 30px/1 var(--big); font-style:normal; letter-spacing:2px; color:#fff; }
+.gppitch { position:relative; width:740px; height:480px; flex:none; border-radius:8px; background:rgba(255,255,255,.04); }
+.gpspot { position:absolute; transform:translate(-50%,-30px); }
+.gpman { position:relative; display:flex; flex-direction:column; align-items:center; width:120px; border-radius:10px; }
+.gpman svg { filter:drop-shadow(0 4px 4px rgba(0,0,0,.45)); transition:transform .12s; } .gpman:hover svg { transform:translateY(-3px); }
+.gpman b { position:absolute; left:calc(50% + 36px); top:-4px; font:800 22px/1 var(--big); color:#fff; text-shadow:0 2px 3px rgba(0,0,0,.6); }
+.gpman span { margin-top:4px; font:700 17px/22px var(--big); padding:0 10px; border-radius:5px; background:rgba(0,0,0,.55); white-space:nowrap; max-width:130px; overflow:hidden; text-overflow:ellipsis; }
+.gpman.on span { background:var(--sun); color:#10223F; } .gpman.on svg { transform:translateY(-3px) scale(1.06); }
+.gpman.off b { color:#FF6B6B; } .gpman.off span { box-shadow:inset 0 -3px 0 #FF4D5E; }
+.gpform { display:flex; flex-direction:column; align-items:center; width:90px; } .gpform svg { filter:drop-shadow(0 4px 4px rgba(0,0,0,.45)); } .gpform span { font:800 19px/22px var(--big); letter-spacing:1px; margin-top:4px; }
+.gpleft h3 { font:800 28px/1 var(--big); text-transform:uppercase; color:#7FE3FF; margin:18px 0 12px; }
+.gprow { display:flex; gap:12px; overflow-x:auto; padding-bottom:6px; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.35) transparent; }
+.gpsub { position:relative; flex:none; width:162px; height:150px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:6px; padding:10px; border-radius:14px; background:rgba(255,255,255,.07); border:2px solid transparent; }
+.gpsub:hover { background:rgba(255,255,255,.12); } .gpsub.on { border-color:var(--sun); background:rgba(255,210,63,.16); }
+.gpsub i { position:absolute; left:10px; top:10px; font:700 14px/20px Saira,sans-serif; font-style:normal; padding:0 7px; border-radius:5px; color:#fff; }
+.gpsub b { position:absolute; right:12px; top:6px; font:800 34px/1 var(--big); }
+.gpsub span { font:700 18px/1.1 var(--big); white-space:nowrap; max-width:140px; overflow:hidden; text-overflow:ellipsis; }
+.gpnone { color:rgba(255,255,255,.6); margin:0; }
+.gpforms { flex:1; min-height:0; display:grid; grid-template-columns:repeat(4,1fr); gap:12px; overflow-y:auto; padding-right:6px; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.35) transparent; }
+.gpcard { min-width:0; display:flex; flex-direction:column; align-items:center; gap:10px; padding:14px 12px; border-radius:14px; background:rgba(255,255,255,.07); border:2px solid transparent; }
+.gpcard span { font:800 26px/1 var(--big); letter-spacing:1px; } .gpcard:hover { background:rgba(255,255,255,.12); }
+.gpcard.on { background:var(--sun); color:#10223F; } .gpcard.on circle { fill:#10223F; } .gpcard.on g { stroke:rgba(16,34,63,.35); }
+.gpright { flex:1; min-width:0; display:flex; flex-direction:column; padding:30px; }
+.gpclub { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; text-align:center; }
+.gpclub svg { filter:drop-shadow(0 14px 24px rgba(0,0,0,.45)); } .gpclub h2 { font-size:54px; line-height:1; } .gpclub p { color:rgba(255,255,255,.7); max-width:380px; margin:0; font-size:18px; }
+.gpme { flex:1; display:flex; flex-direction:column; gap:14px; }
+.gptop { display:flex; align-items:center; gap:22px; } .gptop svg { filter:drop-shadow(0 10px 14px rgba(0,0,0,.45)); }
+.gpr { font:800 100px/.9 var(--big); } .gppos { font:800 30px/1 var(--big); letter-spacing:1px; color:var(--sun); } .gppos small { display:block; font:600 17px/1.4 Saira,sans-serif; letter-spacing:0; color:rgba(255,255,255,.7); }
+.gpme h2 { font-size:50px; line-height:1; }
+.gpwarn { margin:0; padding:8px 12px; border-radius:8px; background:rgba(255,77,94,.18); color:#FFB3BB; font-weight:600; }
+.gpstats { display:flex; flex-direction:column; gap:6px; } .gpstats div { display:grid; grid-template-columns:110px 1fr 46px; align-items:center; gap:14px; padding:8px 0; border-bottom:1px solid rgba(255,255,255,.08); }
+.gpstats span { font-size:18px; color:rgba(255,255,255,.8); } .gpstats b { font:800 30px/1 var(--big); text-align:right; }
+.gpstats i { height:10px; border-radius:5px; background:rgba(255,255,255,.1); overflow:hidden; } .gpstats u { display:block; height:100%; border-radius:5px; }
+.gphint { margin:auto 0 0; color:rgba(255,255,255,.6); font-size:16px; }
+.gpgo { margin-top:18px; min-height:68px; font-size:24px; }
+.cl .gpcard.on { color:#fff; } .cl .gpcard.on circle { fill:#fff; } .cl .gpcard.on g { stroke:rgba(255,255,255,.45); }
+.gpcard svg { width:100%; height:auto; }
+/* The game plan on a phone: the pitch on the left, everything else on the right */
+.gpbottom { display:none; }
+.phone .gameplan { padding:10px 14px; gap:12px; }
+.phone .gpleft { width:auto; padding:0 14px 12px; border-radius:14px; } .phone .gpright { padding:12px 14px; border-radius:14px; }
+.phone .gptabs { margin:0 -14px 8px; padding:0 14px; } .phone .gptabs button { font-size:22px; padding:10px 10px 9px; } .phone .gptabs em { font-size:22px; }
+.phone .gppitch { zoom:.74; }
+.phone .gpleft > h3, .phone .gpleft > .gprow, .phone .gpleft > .gpforms { display:none; }
+.phone .gpbottom { display:flex; flex-direction:column; min-height:0; flex:1; } .phone .gpbottom h3 { font:800 18px/1 var(--big); text-transform:uppercase; color:#7FE3FF; margin:8px 0 6px; }
+.phone .gpclub { flex:none; flex-direction:row; justify-content:flex-start; gap:12px; text-align:left; } .phone .gpclub > img, .phone .gpclub p { display:none; } .phone .gpclub > svg { width:54px; height:65px; } .phone .gpclub h2 { font-size:28px; }
+.phone .gpme { flex:none; gap:4px; } .phone .gptop { gap:12px; } .phone .gptop svg { width:72px; height:auto; } .phone .gpr { font-size:46px; } .phone .gppos { font-size:20px; } .phone .gppos small { font-size:13px; }
+.phone .gpme h2 { font-size:26px; } .phone .gpwarn { font-size:13px; padding:4px 8px; } .phone .gphint { display:none; }
+.phone .gpstats { gap:0; } .phone .gpstats div { grid-template-columns:70px 1fr 30px; gap:8px; padding:2px 0; } .phone .gpstats span { font-size:13px; } .phone .gpstats b { font-size:18px; } .phone .gpstats i { height:6px; }
+.phone .gprow { gap:8px; } .phone .gpsub { width:106px; height:92px; padding:6px; gap:2px; border-radius:10px; } .phone .gpsub svg { width:46px; height:auto; } .phone .gpsub b { font-size:22px; right:8px; } .phone .gpsub i { left:6px; top:6px; font-size:11px; line-height:16px; padding:0 5px; } .phone .gpsub span { font-size:14px; max-width:94px; }
+.phone .gpforms { grid-template-columns:repeat(2,1fr); gap:8px; } .phone .gpcard { padding:6px; gap:4px; border-radius:10px; } .phone .gpcard span { font-size:18px; }
+.phone .gpgo { margin-top:8px; min-height:48px; font-size:19px; }
