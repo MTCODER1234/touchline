@@ -276,7 +276,7 @@ function matchScreen() {
 }
 // Fans' flags with the club crests, in the stands round the board: each end for its own club, both along the bottom
 function standFlags() {
-  const F = (t, x, y, side, k) => `<div class="sflag ${side}" style="left:${x}px;top:${y}px;--c1:${G.teams[t].kit.c1};--c2:${G.teams[t].kit.c2};animation-delay:-${(k * 0.37) % 3}s"><svg data-crest="${t}" width="34" height="40" aria-hidden="true"></svg></div>`;
+  const F = (t, x, y, side, k) => `<div class="sflag ${side}" style="left:${x}px;top:${y}px;--c1:${G.teams[t].kit.c1};--c2:${G.teams[t].kit.c2};animation-delay:-${(Math.round(k * 3.7) % 30) / 10}s"><svg data-crest="${t}" width="34" height="40" aria-hidden="true"></svg></div>`;
   let k = 0, out = '';
   for (const y of [178, 338, 498, 658]) { out += F(0, 52, y - 30, 'v', k++); out += F(1, 1052, y, 'v', k++); }
   for (const x of [176, 316, 456]) out += F(0, x, 812, '', k++);
@@ -284,7 +284,7 @@ function standFlags() {
   out += F(0, 136, 26, '', k++) + F(1, 956, 26, '', k++);
   const name = (t, cx, rot) => `<div class="sname" style="left:${cx - 280}px;top:${437}px;transform:rotate(${rot}deg);--c1:${G.teams[t].kit.c1};--c2:${G.teams[t].kit.c2}">${esc(G.teams[t].name)}</div>`;
   // Smaller club flags on poles, waved between the big ones
-  const P = (t, x, y) => `<div class="pflag" style="left:${x}px;top:${y}px;--c1:${G.teams[t].kit.c1};--c2:${G.teams[t].kit.c2};animation-delay:-${(k++ * 0.29) % 1.6}s"><i><svg data-crest="${t}" width="14" height="17" aria-hidden="true"></svg></i></div>`;
+  const P = (t, x, y) => `<div class="pflag" style="left:${x}px;top:${y}px;--c1:${G.teams[t].kit.c1};--c2:${G.teams[t].kit.c2};animation-delay:-${(Math.round(k++ * 2.9) % 16) / 10}s"><i><svg data-crest="${t}" width="14" height="17" aria-hidden="true"></svg></i></div>`;
   for (const y of [100, 236, 396, 556, 716]) out += P(0, 70, y) + P(1, 1062, y + 30);
   for (const x of [262, 402, 556, 722, 862, 1002]) out += P(x < 600 ? 0 : 1, x, 796);
   return `<div class="flags" aria-hidden="true">${name(0, 34, -90)}${name(1, 1126, 90)}${out}</div>`;

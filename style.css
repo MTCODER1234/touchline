@@ -306,23 +306,19 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .formgrid button:hover { background:#EEF2F8; } .formgrid button.on { background:var(--sun); color:#10223F; } .cl .formgrid button.on { color:#fff; }
 .phone .formpick .step, .phone .formpick .now { min-height:52px; } .phone .formpick .now svg { width:60px; height:40px; } .phone .formpick .now span { font-size:22px; } .phone .formgrid { grid-template-columns:repeat(7,auto); gap:4px; padding:8px; } .phone .formgrid svg { width:60px; height:40px; }
 
-/* Fans' crest flags in the board's stands */
+/* Fans' crest flags in the board's stands. They are shaded like the fans (darker colours and badge), so they sit in the stands.
+   Their movement ticks ten times a second, all on the same beat, so the board isn't restyling flags on every single frame */
 .flags { position:absolute; inset:0; pointer-events:none; }
-.sflag { position:absolute; width:60px; height:42px; display:flex; align-items:center; justify-content:center; background:var(--c1); border-top:5px solid var(--c2); border-bottom:5px solid var(--c2); border-radius:4px; box-shadow:0 4px 8px rgba(0,0,0,.45); transform-origin:50% 0; animation:wave 3s ease-in-out infinite; }
+.sflag, .pflag, .sname { --d1:color-mix(in srgb, var(--c1) 50%, #060C26); --d2:color-mix(in srgb, var(--c2) 50%, #060C26); }
+.flags svg { filter:brightness(.5); }
+.sflag { position:absolute; width:60px; height:42px; display:flex; align-items:center; justify-content:center; background:var(--d1); border-top:5px solid var(--d2); border-bottom:5px solid var(--d2); border-radius:4px; box-shadow:0 3px 6px rgba(0,0,0,.55); transform-origin:50% 0; animation:wave 3s steps(15) infinite; }
 .sflag.v { width:46px; height:56px; } .sflag svg { width:28px; height:33px; }
-.sname { position:absolute; width:560px; height:24px; background:var(--c1); color:var(--c2); border-block:3px solid var(--c2); font:800 17px/18px var(--big); letter-spacing:8px; text-transform:uppercase; text-align:center; white-space:nowrap; overflow:hidden; box-shadow:0 3px 6px rgba(0,0,0,.4); }
+.sname { position:absolute; width:560px; height:24px; background:var(--d1); color:var(--d2); border-block:3px solid var(--d2); font:800 17px/18px var(--big); letter-spacing:8px; text-transform:uppercase; text-align:center; white-space:nowrap; overflow:hidden; box-shadow:0 3px 6px rgba(0,0,0,.55); animation:drift 5s steps(25) infinite; }
 @keyframes wave { 0%,100% { transform:rotate(-2.5deg) translateY(0); } 50% { transform:rotate(2.5deg) translateY(-3px); } }
+@keyframes drift { 0%,100% { translate:0 0; } 50% { translate:0 -3px; } }
 .phone.pitch .flags { display:none; }
-
-.pflag { position:absolute; width:2px; height:44px; background:#DDE2E8; border-radius:1px; box-shadow:1px 2px 3px rgba(0,0,0,.4); }
-.pflag i { position:absolute; left:2px; top:0; width:32px; height:22px; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,var(--c1) 0 30%,var(--c2) 30% 40%,var(--c1) 40% 60%,var(--c2) 60% 70%,var(--c1) 70%); border-radius:0 3px 3px 0; transform-origin:0 50%; animation:flutter 1.6s ease-in-out infinite; animation-delay:inherit; box-shadow:0 2px 4px rgba(0,0,0,.35); }
+.pflag { position:absolute; width:2px; height:44px; background:#DDE2E8; border-radius:1px; box-shadow:1px 2px 3px rgba(0,0,0,.4); opacity:.85; }
+.pflag i { position:absolute; left:2px; top:0; width:32px; height:22px; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,var(--d1) 0 30%,var(--d2) 30% 40%,var(--d1) 40% 60%,var(--d2) 60% 70%,var(--d1) 70%); border-radius:0 3px 3px 0; transform-origin:0 50%; animation:flutter 1.6s steps(8) infinite; animation-delay:inherit; box-shadow:0 2px 4px rgba(0,0,0,.35); }
 @keyframes flutter { 0%,100% { transform:skewY(-6deg) scaleX(1); } 50% { transform:skewY(6deg) scaleX(.86); } }
 .phone.pitch .pflag { display:none; }
-
-/* The flags and banners are shaded like the fans, so they sit in the stands instead of on top of them, and they always move a little */
-.sflag::after, .sname::after, .pflag i::after { content:''; position:absolute; inset:-5px 0; background:rgba(6,12,38,.5); border-radius:inherit; pointer-events:none; }
-.sname::after { inset:-3px 0; }
-.pflag { opacity:.85; } .sflag, .sname { box-shadow:0 3px 6px rgba(0,0,0,.55); }
-@media (prefers-reduced-motion:reduce) { .sflag { animation:wave 3s ease-in-out infinite !important; } .pflag i { animation:flutter 1.6s ease-in-out infinite !important; animation-delay:inherit !important; } }
-.sname { animation:drift 5s ease-in-out infinite; } @media (prefers-reduced-motion:reduce) { .sname { animation:drift 5s ease-in-out infinite !important; } }
-@keyframes drift { 0%,100% { translate:0 0; } 50% { translate:0 -3px; } }
+@media (prefers-reduced-motion:reduce) { .sflag { animation:wave 3s steps(15) infinite !important; } .pflag i { animation:flutter 1.6s steps(8) infinite !important; animation-delay:inherit !important; } .sname { animation:drift 5s steps(25) infinite !important; } }
