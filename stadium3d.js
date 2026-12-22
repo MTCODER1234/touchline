@@ -376,7 +376,12 @@ function drawPosts3(ctx, cam) {
   seg(v3(-POST, 0.02, 0.05), v3(-POST + 0.4, 0.02, 0.05), 0.1);
   ctx.strokeStyle = '#F7F9FC';
   seg(v3(-POST, 0, 0), v3(-POST, BAR, 0), 0.13); seg(v3(POST, 0, 0), v3(POST, BAR, 0), 0.13); seg(v3(-POST, BAR, 0), v3(POST, BAR, 0), 0.13);
-  ctx.strokeStyle = 'rgba(247,249,252,.8)';
+  ctx.lineCap = 'butt';
+}
+// The back of the frame sits behind anything in the goal, so it is drawn with the net, before the ball
+function drawBackFrame3(ctx, cam) {
+  const seg = (a, b, w) => { const pa = cam.project(a), pb = cam.project(b); if (pa.z < NEAR || pb.z < NEAR) return; ctx.lineWidth = w * (pa.s + pb.s) / 2; ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke(); };
+  ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(247,249,252,.8)';
   seg(v3(-POST, BAR, 1), v3(-POST, 0, 2), 0.05); seg(v3(POST, BAR, 1), v3(POST, 0, 2), 0.05); seg(v3(-POST, 0, 2), v3(POST, 0, 2), 0.05);
   ctx.lineCap = 'butt';
 }

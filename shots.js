@@ -225,7 +225,7 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
     ctx.translate(goalMid.x + pan, goalMid.y); ctx.scale(zoom, zoom); ctx.translate(-goalMid.x, -goalMid.y);
     ctx.drawImage(scene.bg, box.x0, box.y0, box.w, box.h);
     { const hop = (k) => Math.max(0, Math.sin(clock * (11 + k * 2) + k * 2)) * 3; ctx.drawImage(scene.crowd[0], 0, 0, scene.crowd[0].width, scene.crowd[0].height * (scene.crowdH / box.h), box.x0, box.y0 - hop(0), box.w, scene.crowdH); ctx.drawImage(scene.crowd[1], 0, 0, scene.crowd[1].width, scene.crowd[1].height * (scene.crowdH / box.h), box.x0, box.y0 - hop(1), box.w, scene.crowdH); }
-    drawNet3(ctx, cam, hit, netT);
+    drawNet3(ctx, cam, hit, netT); drawBackFrame3(ctx, cam);
     const items = [{ p: v3(0, 1.2, 0), draw: () => drawPosts3(ctx, cam) }, { p: glove, draw: () => { const q = cam.project(glove); if (q.z < NEAR || !gSpr.img.complete) return; const w = q.s * 0.95; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate((tilt * Math.PI) / 180); ctx.drawImage(gSpr.img, -w / 2, -w / 2, w, w); ctx.restore(); } }];
     items.push({ p: P, draw: () => {
       const q = cam.project(P), f = cam.project(v3(P.x, 0, P.z)); if (q.z < NEAR) return;
@@ -437,7 +437,7 @@ function concede(fp, kit) {
       ctx.drawImage(scene.bg, box.x0, box.y0, box.w, box.h);
       const hop = (k) => Math.max(0, Math.sin(t * (11 + k * 2) + k * 2)) * 3;
       scene.crowd.forEach((c, k) => ctx.drawImage(c, 0, 0, c.width, c.height * (scene.crowdH / box.h), box.x0, box.y0 - hop(k), box.w, scene.crowdH));
-      drawNet3(ctx, cam, fly < 1 ? null : hit, t);
+      drawNet3(ctx, cam, fly < 1 ? null : hit, t); drawBackFrame3(ctx, cam);
       const ball = () => { const q = cam.project(P); if (q.z < NEAR || !bSpr.img.complete) return; drawBall3D(ctx, bSpr.img, q.x, q.y, q.s * 0.17, t * 5); };
       const gloves3 = () => { const q = cam.project(glove); if (q.z < NEAR || !gSpr.img.complete) return; const w = q.s * 0.95; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate((tilt * Math.PI) / 180); ctx.drawImage(gSpr.img, -w / 2, -w / 2, w, w); ctx.restore(); };
       ball(); drawPosts3(ctx, cam); gloves3();
