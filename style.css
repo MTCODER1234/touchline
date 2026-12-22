@@ -360,3 +360,21 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 
 .pmenu .ph { cursor:grab; touch-action:none; padding-left:16px; position:relative; } .pmenu.dragging .ph { cursor:grabbing; } .pmenu.dragging { opacity:.9; }
 .pmenu .ph::before { content:''; position:absolute; left:0; top:3px; width:8px; height:16px; background:radial-gradient(circle,currentColor 1.2px,transparent 1.6px) 0 0/4px 4px; opacity:.5; }
+
+/* Your Champions League picture behind every page (from the crests folder): the ball slowly turns and drifts, with purple light moving over it */
+#bgfx .ball { display:none; position:absolute; inset:-12%; background:url(crests/ucl-bg.jpg) 20% 60%/cover no-repeat; transform-origin:30% 55%; animation:bgball 26s ease-in-out infinite alternate; will-change:transform; }
+#bgfx.pic .ball { display:block; } #bgfx.pic .arcs { display:none; }
+#bgfx.pic .glow { mix-blend-mode:screen; background:radial-gradient(circle, rgba(170,60,255,.35), rgba(120,40,255,.12) 45%, transparent 70%); }
+#bgfx.pic .glow.two { background:radial-gradient(circle, rgba(255,60,220,.32), rgba(150,40,255,.1) 45%, transparent 70%); }
+@keyframes bgball { 0% { transform:scale(1.05) rotate(-6deg) translate(-2%,1%); } 50% { transform:scale(1.14) rotate(2deg) translate(1%,-1%); } 100% { transform:scale(1.08) rotate(8deg) translate(3%,2%); } }
+@media (prefers-reduced-motion:reduce) { #bgfx .ball { animation:bgball 26s ease-in-out infinite alternate !important; } }
+
+/* Board flags and banners drawn as cloth: folds that catch the light, a thicker edge, and a round pole with a knob on top */
+.sflag { background:linear-gradient(100deg, rgba(255,255,255,.16) 0%, rgba(0,0,0,.28) 22%, rgba(255,255,255,.12) 45%, rgba(0,0,0,.3) 70%, rgba(255,255,255,.1) 100%), var(--d1); box-shadow:0 3px 6px rgba(0,0,0,.55), inset 0 -3px 0 rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.12); }
+.sflag.v { background:linear-gradient(180deg, rgba(255,255,255,.14) 0%, rgba(0,0,0,.26) 25%, rgba(255,255,255,.1) 50%, rgba(0,0,0,.28) 75%, rgba(255,255,255,.08) 100%), var(--d1); }
+.sname { background:repeating-linear-gradient(90deg, rgba(255,255,255,.1) 0 40px, rgba(0,0,0,.25) 70px, rgba(255,255,255,.1) 110px), var(--d1); }
+.pflag { width:3px; background:linear-gradient(90deg,#7C8594,#F4F7FA 45%,#7C8594); }
+.pflag::before { content:''; position:absolute; left:-2px; top:-5px; width:7px; height:7px; border-radius:50%; background:radial-gradient(circle at 35% 35%,#fff,#9AA3B0 70%); }
+.pflag i { left:3px; background:linear-gradient(90deg, rgba(255,255,255,.18), rgba(0,0,0,.3) 35%, rgba(255,255,255,.12) 65%, rgba(0,0,0,.32)), linear-gradient(180deg,var(--d1) 0 30%,var(--d2) 30% 40%,var(--d1) 40% 60%,var(--d2) 60% 70%,var(--d1) 70%); }
+@keyframes wave { 0%,100% { transform:perspective(220px) rotateY(-14deg) rotate(-2deg) translateY(0); } 50% { transform:perspective(220px) rotateY(14deg) rotate(2deg) translateY(-3px); } }
+@keyframes flutter { 0%,100% { transform:perspective(160px) rotateY(-28deg) skewY(-5deg); } 50% { transform:perspective(160px) rotateY(22deg) skewY(5deg) scaleX(.9); } }
