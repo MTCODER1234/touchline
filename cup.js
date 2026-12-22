@@ -201,7 +201,7 @@ const resultsHtml = (cup, d) => `<h2 style="font-size:40px;margin-bottom:16px">M
 // The teams walk out: lights on, badges in
 async function walkout() {
   const s = session, next = nextGame(G.cup), show = document.createElement('div');
-  show.className = 'walkout'; show.innerHTML = `<div class="cupback">${ART.stands}</div><i class="beam"></i><i class="beam two"></i>
+  show.className = 'walkout'; show.innerHTML = `<i class="beam"></i><i class="beam two"></i>
     <p>${esc(next.name)}<small>Champions League${next.where ? ', ' + next.where : ''}</small></p><div class="row sides"><div class="from-left">${mark(YOU, 250)}<h2>${clubName(YOU)}</h2></div><b class="big versus">v</b><div class="from-right">${mark(next.foe, 250)}<h2>${clubName(next.foe)}</h2></div></div>`;
   stage.append(show); cheer(0.5);
   await Promise.race([wait(3000), new Promise((done) => { show.onclick = done; })]);

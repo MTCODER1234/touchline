@@ -228,7 +228,7 @@ document.body.insertAdjacentHTML('afterbegin', '<div id="bgfx" aria-hidden="true
     requestAnimationFrame(draw);
     if (now - last < (cost > 6 ? 66 : 40)) return; // 25 frames a second is plenty for something this slow (15 on a slow computer)
     last = now;
-    if (document.hidden || stage.querySelector('#pitch, #fp')) return; // nothing to draw behind the board or a shot
+    if (document.hidden || (stage.querySelector('#pitch, #fp') && !stage.querySelector('.walkout'))) return; // nothing to draw behind the board or a shot
     const t0 = performance.now(), t = now / 1000, yaw = t * 0.12, tilt = 0.35 + Math.sin(t * 0.07) * 0.15, cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt);
     const r = Math.min(W * 0.36, H * 0.56), ox = W * 0.3 + Math.sin(t * 0.05) * W * 0.03, oy = H * 0.52 + Math.cos(t * 0.06) * H * 0.03;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
