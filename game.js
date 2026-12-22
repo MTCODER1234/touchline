@@ -265,6 +265,7 @@ function dip() {
   requestAnimationFrame(() => requestAnimationFrame(() => { c.classList.add('go'); setTimeout(() => c.remove(), 500); }));
 }
 function matchScreen() {
+  if (!G.match || G.match.turn <= 1) menuPos = null;
   const back = !!stage.querySelector('#fp'), m = G.match, small = (t) => (G.teams[t].name.length > 12 ? 'style="font-size:24px"' : '');
   stage.innerHTML = `<div class="board">${crest(G.teams[0].badge, 56)}<span class="big" ${small(0)}>${esc(G.teams[0].name)}</span><b class="big" style="background:var(--h1);color:${pale(G.teams[0].kit.c1) ? '#10223F' : '#fff'}">${m.score[0]}</b><time class="big" id="clock"></time><b class="big" style="background:var(--a1);color:${pale(G.teams[1].kit.c1) ? '#10223F' : '#fff'}">${m.score[1]}</b><span class="big" ${small(1)}>${esc(G.teams[1].name)}</span>${crest(G.teams[1].badge, 56)}${[0, 1].map((t) => { const by = {}; m.scorers.filter((s) => s.t === t).forEach((s) => (by[s.name] ||= []).push(`${s.min}’`)); const list = Object.entries(by).map(([n, mins]) => `${esc(n)} ${mins.join(', ')}`).join(' · '); return list ? `<div class="goals g${t}" title="${list}">${list}</div>` : ''; }).join('')}${m.agg || (G.cup && nextGame(G.cup)?.leg === 2) ? `<div class="agg">Aggregate <strong>${m.score[0] + m.before[0]} : ${m.score[1] + m.before[1]}</strong></div>` : ''}</div>
     <div id="pitch" style="left:${PX}px;top:${PY}px;width:816px;height:528px">${ART.pitch}<div id="cells"></div>${all(G).filter((p) => p.on).map((p) => `<button class="piece" data-p="${p.id}" id="${p.id}">${fig(46, p.num, G.teams[teamOf(G, p)].kit, p.role === 'GK')}<span>${esc(p.name)}</span></button>`).join('')}<div id="ball">${ballFile() ? `<img src="${ballFile()}" width="18" height="18" alt="" style="display:block;border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.5)">` : ballSvg(18)}</div></div>${dugout(0)}${dugout(1)}${lightsArt()}
@@ -385,10 +386,25 @@ function hud(p, o) {
   const evHtml = ev ? `<div class="hev"><svg width="46" height="34" viewBox="30 0 240 178" aria-hidden="true">${ART.events[ev.kind]}</svg><span><b>${EVENTS[ev.kind][0]}</b> ${ev.kind === 'var' ? 'until the next goal' : ev.until === m.turn ? 'this turn' : `${ev.until - m.turn + 1} turns left`}</span></div>` : '';
   return `${menu}<div class="hudturn"><div class="hrow"><span class="row" style="gap:6px" role="img" aria-label="${n} actions left">${pips}</span><b>${n} ACTION${n === 1 ? '' : 'S'}</b></div><p class="log" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">${esc(note)}</p></div>${isBot() ? '' : '<div class="hudbtns"><button class="ghost" data-a="tactics">Tactics</button><button class="ghost end" data-a="end">End turn</button></div>'}`;
 }
+// Once you drag the menu somewhere it stays there for the rest of the match; double click its top to let it follow the player again
+let menuPos = null;
+const clampMenu = (x, y, w, h) => { const ox = parseFloat(stage.style.getPropertyValue('--ox')) || 0, oy = parseFloat(stage.style.getPropertyValue('--oy')) || 0; return [Math.max(-ox + 8, Math.min(stage.offsetWidth - ox - w - 8, x)), Math.max(-oy + 8, Math.min(stage.offsetHeight - oy - h - 8, y))]; };
+document.addEventListener('pointerdown', (e) => {
+  const grip = e.target.closest('#pmenu .ph'); if (!grip) return;
+  const el = grip.parentElement, k = stage.getBoundingClientRect().width / stage.offsetWidth;
+  const ox = parseFloat(stage.style.getPropertyValue('--ox')) || 0, oy = parseFloat(stage.style.getPropertyValue('--oy')) || 0;
+  const startX = e.clientX, startY = e.clientY, x0 = el.offsetLeft - ox, y0 = el.offsetTop - oy;
+  e.preventDefault(); grip.setPointerCapture?.(e.pointerId); el.classList.add('dragging');
+  const move = (ev) => { const [x, y] = clampMenu(x0 + (ev.clientX - startX) / k, y0 + (ev.clientY - startY) / k, el.offsetWidth, el.offsetHeight); menuPos = { x, y }; el.style.left = `calc(var(--ox) + ${x}px)`; el.style.top = `calc(var(--oy) + ${y}px)`; };
+  const up = () => { el.classList.remove('dragging'); grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up); };
+  grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+});
+document.addEventListener('dblclick', (e) => { if (e.target.closest('#pmenu .ph')) { menuPos = null; sync(); } });
 // Puts the player's menu beside him, wherever it hides the fewest players and the fewest squares he could move to
 function placeMenu(p, cells = []) {
   const el = document.getElementById('pmenu'); if (!el || !p) return;
   const w = el.offsetWidth, h = el.offsetHeight, px = PX + p.x * C, py = PY + p.y * C;
+  if (menuPos) { const [x, y] = clampMenu(menuPos.x, menuPos.y, w, h); el.style.left = `calc(var(--ox) + ${x}px)`; el.style.top = `calc(var(--oy) + ${y}px)`; el.classList.add('pinned'); return; }
   const boxes = all(G).filter((q) => q.on && q !== p).map((q) => [PX + q.x * C - 6, PY + q.y * C - 22, C + 12, C + 34, teamOf(G, q) === me() ? 4 : 2]);
   cells.forEach((q) => boxes.push([PX + q.x * C, PY + q.y * C, C, C, 1]));
   const hit = (x, y) => boxes.reduce((s, [bx, by, bw, bh, k]) => s + (bx < x + w && bx + bw > x && by < y + h && by + bh > y ? k : 0), 0);
