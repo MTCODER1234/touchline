@@ -393,3 +393,11 @@ input { width:100%; height:58px; border:3px solid var(--line); border-radius:14p
 .phone .cllogo-img { max-height:38px; } .phone #pitch .cllogo-img { max-height:60px; }
 .nextarrow { position:absolute; right:48px; bottom:44px; width:104px; height:104px; min-height:0; padding:0; border-radius:50%; font-size:52px; line-height:1; display:flex; align-items:center; justify-content:center; } .phone .nextarrow { right:20px; bottom:16px; width:72px; height:72px; font-size:36px; }
 .nextarrow { width:64px !important; height:64px !important; font-size:30px !important; right:40px; bottom:36px; background:rgba(255,255,255,.12) !important; border:2px solid rgba(255,255,255,.35); box-shadow:none !important; color:#fff !important; backdrop-filter:blur(4px); } .nextarrow:hover { background:rgba(255,255,255,.22) !important; } .phone .nextarrow { width:52px !important; height:52px !important; font-size:24px !important; }
+/* The line bundles float round in slow continuous circles (side to side and up and down a quarter beat apart), never stopping */
+#bgfx .band { animation:bandx 12s ease-in-out infinite alternate, bandy 12s ease-in-out -6s infinite alternate, bandr 17s ease-in-out infinite alternate !important; }
+#bgfx .band.b1 { animation-duration:14s, 14s, 19s !important; animation-delay:-3s, -10s, -4s !important; }
+#bgfx .band.b2 { animation-duration:13s, 13s, 21s !important; animation-delay:-8s, -1.5s, -9s !important; }
+@keyframes bandx { from { translate:-2.5% 0; } to { translate:2.5% 0; } }
+@keyframes bandy { from { transform:translateY(-2.5%); } to { transform:translateY(2.5%); } }
+@keyframes bandr { from { rotate:-1.6deg; } to { rotate:1.6deg; } }
+#bgfx .glow { animation-duration:10s !important; } #bgfx .glow.two { animation-duration:13s !important; } #bgfx .floor { animation-duration:11s !important; }
