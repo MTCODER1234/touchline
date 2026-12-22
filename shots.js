@@ -226,7 +226,7 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
     ctx.drawImage(scene.bg, box.x0, box.y0, box.w, box.h);
     { const hop = (k) => Math.max(0, Math.sin(clock * (11 + k * 2) + k * 2)) * 3; ctx.drawImage(scene.crowd[0], 0, 0, scene.crowd[0].width, scene.crowd[0].height * (scene.crowdH / box.h), box.x0, box.y0 - hop(0), box.w, scene.crowdH); ctx.drawImage(scene.crowd[1], 0, 0, scene.crowd[1].width, scene.crowd[1].height * (scene.crowdH / box.h), box.x0, box.y0 - hop(1), box.w, scene.crowdH); }
     drawNet3(ctx, cam, hit, netT); drawBackFrame3(ctx, cam);
-    const items = [{ p: v3(0, 1.2, 0), draw: () => drawPosts3(ctx, cam) }, { p: glove, draw: () => { const q = cam.project(glove); if (q.z < NEAR || !gSpr.img.complete) return; const w = q.s * 0.95; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate((tilt * Math.PI) / 180); ctx.drawImage(gSpr.img, -w / 2, -w / 2, w, w); ctx.restore(); } }];
+    const items = [{ p: v3(0, 1.2, 0), posts: true, draw: () => drawPosts3(ctx, cam) }, { p: glove, draw: () => { const q = cam.project(glove); if (q.z < NEAR || !gSpr.img.complete) return; const w = q.s * 0.95; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate((tilt * Math.PI) / 180); ctx.drawImage(gSpr.img, -w / 2, -w / 2, w, w); ctx.restore(); } }];
     items.push({ p: P, draw: () => {
       const q = cam.project(P), f = cam.project(v3(P.x, 0, P.z)); if (q.z < NEAR) return;
       const r = q.s * 0.2;
@@ -238,7 +238,9 @@ function takeShot({ shooter, keeper, rival, kit, rivalKit, d, shoot, keep, read 
     for (const m of wallMen) items.push({ p: m.p, draw: () => drawMan(ctx, cam, m.spr, v3(m.p.x, fly && fly.t > fly.time * 0.3 && !calm.matches ? Math.max(0, Math.sin(Math.min(1, (fly.t - fly.time * 0.3) / 0.5) * Math.PI)) * 0.45 : 0, m.p.z)) });
     for (const o of rest) items.push({ p: o.p, draw: () => drawMan(ctx, cam, o.spr, v3(o.p.x, calm.matches ? 0 : Math.max(0, Math.sin(clock * 5 + o.bob)) * 0.05, o.p.z)) });
     if (foe) { const R = lerp3(rivalFrom, add3(B0, mul3(right, 0.6)), rush); items.push({ p: R, draw: () => drawMan(ctx, cam, foe, v3(R.x, calm.matches ? 0 : Math.abs(Math.sin(clock * 12)) * 0.07, R.z)) }); }
-    items.map((it) => ({ ...it, z: cam.toCam(it.p).z })).sort((a, b) => b.z - a.z).forEach((it) => it.draw());
+    // Once the ball is over the line it is inside the goal, so the posts and crossbar always go in front of it
+    const ballZ = cam.toCam(P).z;
+    items.map((it) => ({ ...it, z: it.posts && hit && P.z > 0 ? Math.min(cam.toCam(it.p).z, ballZ - 0.01) : cam.toCam(it.p).z })).sort((a, b) => b.z - a.z).forEach((it) => it.draw());
     ctx.restore();
     // Keep the invisible ball button over the ball, for keyboards and screen readers
     const b = ballScreen(); ball.style.transform = `translate(${b.x - 720}px,${b.y - 796}px)`;
